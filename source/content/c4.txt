@@ -1,0 +1,150 @@
+=== dcacc perf | Output accuracy, line and load regulation | 输出精度与调整率
+> Accuracy is a budget: reference, amplifier offset, divider, and finite loop gain. || 精度是一笔预算：基准、误放失调、分压器和有限环路增益。
+## Formulas || 公式 [2]
+$ V_{OUT} = (V_{REF} + V_{OS}) (1 + \f{R_1}{R_2}) || Offset and reference error are multiplied by the divider gain. || 失调与基准误差乘以分压增益。
+$ Load reg.: \f{ΔV_{OUT}}{ΔI} ≈ \f{r_o}{1+T} , Line reg.: \f{ΔV_{OUT}}{ΔV_{IN}} ≈ \f{g_{mp} r_o}{1+T} + \f{1}{β}\f{ΔV_{REF}}{ΔV_{IN}} || Higher DC gain, better regulation. || 直流增益越高越好。
+## Budget example || 预算示例 [2]
+| Source ^^ 来源 | 3σ error ^^ 误差 |
+| Reference after trim ^^ 修调后基准 | ±0.8 % |
+| Amplifier offset ^^ 误放失调 | ±0.5 % |
+| Divider matching ^^ 分压匹配 | ±0.3 % |
+| Line and load ^^ 调整率 | ±0.4 % |
+| Root-sum-square ^^ 均方根和 | ≈ ±1.1 % |
+| Straight sum ^^ 直接相加 | ±2.0 % |
+! Metal resistance between the sense point and the load is often the largest load-regulation term: 50 mΩ × 500 mA = 25 mV. || 取样点到负载间的金属电阻常是最大的负载调整误差：50 mΩ × 500 mA = 25 mV。
+rel offset reducing offset || 减小失调
+rel trimtest trimming || 修调
+ref slva079
+=== transient perf | Load and line transient response | 负载与电源瞬态响应
+> When the load jumps, the capacitor pays first and the loop catches up later. || 负载突变时，电容先垫付，环路随后补上。
+## In plain words || 通俗地说 [1]
+The dip has three parts: an instant step across ESR and ESL, a droop while the capacitor supplies alone, then recovery and settling. || 跌落分三段：ESR、ESL 上的瞬时台阶；电容独自供电时的下滑；随后的恢复与建立。
+@ transient
+## Estimates || 估算 [2]
+$ ΔV ≈ \f{ΔI · t_{resp}}{C_{OUT}} + ΔI · R_{ESR} , t_{resp} ≈ \f{1}{2π · BW} + \f{C_{gate}ΔV_{gate}}{I_{drive}} || Response time has a small-signal part and a slew part. || 响应时间分小信号和压摆两部分。
+## Overshoot is different || 过冲不同于下冲 [2]
+When the load falls, the pass device can only turn off; it cannot pull VOUT down. The extra charge drains slowly through the load and divider. A clamp or a sink transistor helps. || 负载突减时功率管只能关断，无法把 VOUT 拉低，多余电荷只能经负载和分压器慢慢放掉。加钳位或泄放管可改善。
+## Line transient || 电源瞬态 [3]
+A VIN step couples through C_{gd}, C_{gs} and r_o. The gate must move with VIN; a slow amplifier lets the step through. || VIN 阶跃经 C_{gd}、C_{gs} 和 r_o 耦合。栅极须随 VIN 移动，误放慢就会漏过去。
+rel classab slew boosting || 压摆增强
+rel capless without the big capacitor || 没有大电容时
+ref rm2 slva079
+=== psrr perf | PSRR explained | PSRR 详解
+> Power-supply rejection ratio: how much smaller the ripple comes out than it went in. || 电源抑制比：纹波出来比进去小多少倍。
+## In plain words || 通俗地说 [1]
+Noise-cancelling headphones for the power line. 40 dB means 100 mV of ripple at the input leaves as 1 mV at the output. || 相当于给电源线戴降噪耳机。40 dB 表示输入 100 mV 纹波，输出只剩 1 mV。
+$ PSRR = 20·log_{10}\f{v_{ripple,in}}{v_{ripple,out}} (dB) || Higher is better. Some texts define the inverse with a minus sign. || 越大越好。有些书按相反定义，带负号。
+@ ripple
+| dB | Ripple divided by ^^ 纹波缩小 | 100 mV becomes ^^ 100 mV 变为 |
+| 0 | 1 | 100 mV |
+| 20 | 10 | 10 mV |
+| 40 | 100 | 1 mV |
+| 60 | 1 000 | 100 µV |
+| 80 | 10 000 | 10 µV |
+## Why it matters || 为什么重要 [1]
+The LDO often follows a buck converter switching at 0.5–5 MHz. Its ripple would become spurs in a VCO, errors in an ADC and jitter in a clock. || LDO 常接在 0.5–5 MHz 开关的 Buck 后面。这些纹波会变成 VCO 的杂散、ADC 的误差和时钟的抖动。
+## Reading a PSRR curve || 看懂 PSRR 曲线 [2]
+| Frequency region ^^ 频段 | What decides PSRR ^^ 决定因素 |
+| Low (< 1 kHz) ^^ 低频 | DC loop gain and the reference's own rejection ^^ 直流环路增益与基准抑制 |
+| Middle (1 kHz – 1 MHz) ^^ 中频 | Loop gain falling 20 dB/decade ^^ 环路增益下降 |
+| Near unity gain ^^ 单位增益附近 | Worst point, can even amplify if phase margin is poor ^^ 最差点，裕度差时甚至放大 |
+| High ^^ 高频 | C_{OUT} divides the ripple against the pass impedance ^^ 电容与功率管分压 |
+| Very high (> 10 MHz) ^^ 甚高频 | ESL, parasitic capacitance, board coupling ^^ ESL、寄生与板级耦合 |
+@ psrrlab
+rel psrrpath where the ripple sneaks in || 纹波从哪钻进来
+rel hipsrr how to improve it || 如何提高
+rel vcospec deciding the number you need || 如何定指标
+ref slaa414 slva079
+=== psrrpath perf | PSRR paths and analysis | PSRR 的通路与分析
+> Ripple has several doors into the output. PSRR is only as good as the widest one. || 纹波进输出有好几道门，PSRR 取决于开得最大的那道。
+@ sch ldo~The paths: pass device, gate, reference, bias~通路：功率管、栅极、基准、偏置
+## The master formula || 总公式 [2]
+$ PSRR(f) = \f{1 + T(f)}{H_{open}(f)} , H_{open} = transfer from V_{IN} to V_{OUT} with the loop off || First stop the leak at the source (H), then let the loop divide what remains. || 先从源头减小泄漏 H，再让环路除掉剩下的。
+## PMOS pass device || PMOS 功率管 [2]
+$ i = g_{mp}(v_{in} − v_{g}) + g_{ds}(v_{in} − v_{out}) || If the gate follows VIN (v_g = v_{in}) the big g_{mp} term vanishes. If the gate is held still, ripple is amplified by the common-source gain. || 若栅随 VIN（v_g = v_{in}），大的 g_{mp} 项消失；若栅不动，纹波按共源增益放大。
+So the amplifier's output should be referred to VIN: its output-stage load should be a PMOS diode or mirror from VIN, not tied to ground. || 因此误放输出应以 VIN 为参考：输出级负载取自 VIN 侧的 PMOS 二极管或镜像，而非以地为参考。
+## NMOS pass device || NMOS 功率管 [2]
+$ H ≈ \f{Z_{out}}{r_o + Z_{out} + g_m r_o Z_{out}} ≈ \f{1}{g_m r_o} || With a clean gate, ripple only leaks through r_o. So the gate must be referred to ground and filtered. || 栅干净时纹波只经 r_o 泄漏，所以栅应以地为参考并滤波。
+## The other doors || 其他门 [3]
+| Path ^^ 通路 | Fix ^^ 对策 |
+| Reference ^^ 基准 | RC filter after the bandgap, cascode its mirrors ^^ 基准后 RC 滤波、镜像用共源共栅 |
+| Bias currents ^^ 偏置 | Cascode or self-regulated bias rail ^^ 共源共栅或自稳压偏置 |
+| C_{gd}, C_{db} of the pass device ^^ 功率管寄生电容 | Gate node strongly driven; feed-forward cancellation ^^ 强驱动栅节点、前馈抵消 |
+| Compensation capacitor to the gate ^^ 栅上补偿电容 | Cascode compensation ^^ 共栅补偿 |
+| Substrate and bond-wire coupling ^^ 衬底与键合线耦合 | Separate pins, guard rings, shield the FB and reference lines ^^ 分离引脚、保护环、屏蔽 |
+! PSRR depends on VIN − VOUT headroom, load current and capacitor DC bias. Quote all three with any number. || PSRR 取决于压差余量、负载电流和电容偏压，给数字时三者都要注明。
+rel hipsrr architectures that block the leak || 阻断泄漏的架构
+rel bringup measuring it || 如何实测
+ref slaa414 gupta
+=== ldonoise perf | Output noise | 输出噪声
+> PSRR handles noise coming in from outside. Output noise is what the LDO creates itself. || PSRR 对付外来噪声；输出噪声是 LDO 自己产生的。
+## Where it comes from || 来源 [2]
+$ \overline{v_{out}^2} ≈ (1+\f{R_1}{R_2})^2 (\overline{v_{REF}^2}|F|^2 + \overline{v_{EA}^2} + \overline{v_{RES}^2}) + pass device / (1+T)^2 || The reference usually dominates at low frequency, the input pair and divider above it. || 低频通常基准主导，其上是输入对与分压器。
+@ noiseout
+## Reducing it || 降噪 [2]
+1. Filter the reference with a large RC (the noise-reduction, NR, pin). || 用大 RC 滤基准（NR 引脚）。
+2. Lower the divider gain: unity feedback, or C_{FF} across R_1. || 降低分压增益：单位反馈，或 R_1 并 C_{FF}。
+3. Spend current in the input pair; use large PMOS devices for flicker. || 给输入对多电流；大 PMOS 管降闪烁噪声。
+4. Keep loop bandwidth wide enough that the loop still suppresses pass-device noise. || 环路带宽要足够，以压住功率管噪声。
+rel noise device noise basics || 器件噪声基础
+rel lownoise low-noise architectures || 低噪架构
+ref slva079
+=== iq perf | Quiescent current and efficiency | 静态电流与效率
+> What the regulator eats itself. At heavy load it hardly matters; asleep, it is everything. || LDO 自己吃掉的电流。重载时无足轻重，休眠时就是全部。
+## Definitions || 定义 [1]
+$ η_{current} = \f{I_{LOAD}}{I_{LOAD}+I_Q} , η = η_{current} · \f{V_{OUT}}{V_{IN}} || At 1 µA load, a 10 µA I_{Q} LDO wastes 91 % of the current. || 负载 1 µA 时，I_{Q} 10 µA 的 LDO 浪费 91 % 电流。
+## Battery life || 电池寿命 [2]
+A 220 mAh coin cell powering only the regulator: I_{Q} 50 µA lasts about 6 months; 500 nA lasts decades (self-discharge ends it first). || 220 mAh 纽扣电池只给稳压器供电：50 µA 约 6 个月；500 nA 理论几十年（先被自放电耗尽）。
+- Also count divider current, reference, and ground current in dropout || 别忘分压器、基准及压差区的地电流
+- Shutdown current is a separate number || 关断电流另算
+rel lowiq nanoamp design || 纳安设计
+rel thermal heat and the efficiency calculator || 发热与效率计算器
+ref slva079
+=== thermal perf | Power, temperature and package | 功耗、温度与封装
+> All of the voltage difference times current becomes heat inside the chip. || 压差乘电流全部变成芯片内的热。
+@ viz3d board~LDO on a board: current and heat paths~板上的 LDO：电流与热路径
+## How it works || 工作原理 [2]
+$ P = (V_{IN} − V_{OUT}) I_{OUT} + V_{IN} I_Q , T_J = T_A + P · θ_{JA} || θ_{JA} depends strongly on board copper. || θ_{JA} 很大程度取决于板上铜皮。
+@ eff
+! Short circuit is the worst case: the full VIN across the device at the current limit. || 短路最恶劣：限流值下整个 VIN 落在功率管上。
+rel protect limiting that power || 限制功率
+ref slva118
+=== startup perf | Start-up, soft-start and inrush | 启动、软启动与浪涌
+> At power-up the output capacitor is empty, and a naive LDO tries to fill it instantly. || 上电时输出电容是空的，天真的 LDO 想瞬间充满它。
+@ sch softstart~Reference-ramp soft start~基准斜坡软启动
+## Inrush || 浪涌 [2]
+$ I_{inrush} = C_{OUT} \f{dV_{OUT}}{dt} + I_{LOAD} || 10 µF to 1.8 V in 2 µs means 9 A without a limit. || 无限制时 2 µs 把 10 µF 充到 1.8 V 需要 9 A。
+@ inrush
+## Checklist || 检查项 [2]
+- Monotonic rise, no overshoot when the loop takes over || 单调上升，接管时不过冲
+- Start into a pre-biased output without discharging it || 预偏置输出下启动不反向放电
+- Fast and very slow VIN ramps; re-enable after a short off time || 快慢上电、短暂关断后重启
+- Enable threshold with hysteresis, and an output discharge resistor if required || 使能阈值带迟滞，按需加放电电阻
+rel bias bias start-up || 偏置启动
+ref slva072
+=== protect perf | Current limit and foldback | 限流与折返
+> Protect the pass device and the board from a short circuit. || 在短路时保护功率管和电路板。
+@ sch ilim~Sense-FET current limit~检测管限流
+## How it works || 工作原理 [2]
+$ I_{sense} = \f{I_{LOAD}}{M} , limit when I_{sense} R_S > V_{LIM} || A small copy of the pass device reports the current. Match its V_{DS} for accuracy. || 功率管的小副本报告电流；使两者 V_{DS} 一致更准。
+@ foldback
+- Constant-current limit: simple, hottest at a short || 恒流限：简单，短路最热
+- Foldback: less current as VOUT drops, watch start-up || 折返：VOUT 越低电流越小，注意启动
+- Hiccup: turn off and retry periodically || 打嗝模式：关断后定时重试
+! The limit loop is a second feedback loop: check its stability too, and its speed at a sudden hard short. || 限流环是另一个反馈环路，同样要查稳定性和突发硬短路时的速度。
+rel protect2 thermal shutdown as backstop || 过温关断兜底
+ref rm2
+=== protect2 perf | Thermal shutdown, UVLO and more | 过温、欠压等保护
+> Backstops for conditions the loop cannot handle. || 为环路处理不了的情况兜底。
+@ sch tsd~Thermal shutdown~过温关断
+## The set || 保护清单 [2]
+| Protection ^^ 保护 | Purpose ^^ 目的 | Detail ^^ 要点 |
+| Thermal shutdown ^^ 过温关断 | Stop before damage ^^ 损坏前停下 | Trip ~160 °C, hysteresis ^^ 带迟滞 |
+| UVLO ^^ 欠压锁定 | No half-working state at low VIN ^^ 避免低压半工作 | Threshold with hysteresis ^^ 阈值迟滞 |
+| Reverse current ^^ 反向电流 | See earlier chapter ^^ 见前章 | Body diode ^^ 体二极管 |
+| Over-voltage clamp ^^ 过压钳位 | Hold overshoot and leakage ^^ 抑制过冲与漏电抬升 | Sink transistor ^^ 泄放管 |
+| ESD | Survive handling ^^ 抗静电 | Clamps on every pin ^^ 每脚钳位 |
+| Power-good ^^ 电源正常 | Tell the system ^^ 通知系统 | Window comparator with deglitch ^^ 带去毛刺窗口比较器 |
+! Thermal shutdown is not a normal operating mode; repeated cycling ages the part. || 过温保护不是正常工作模式，反复热循环会加速老化。
+rel reliab long-term reliability || 长期可靠性
+ref slva072

@@ -1,0 +1,184 @@
+=== passtype pass | PMOS or NMOS pass device? | 功率管选 PMOS 还是 NMOS
+> The most important architecture choice: it sets dropout, stability, PSRR and whether you need a charge pump. || 最重要的架构选择：决定压差、稳定性、PSRR，以及要不要电荷泵。
+@ sch ldo~PMOS pass device~PMOS 功率管
+@ sch ldo_nmos~NMOS pass device~NMOS 功率管
+## Comparison || 对比 [1]
+| Item ^^ 项目 | PMOS (common source) ^^ PMOS（共源） | NMOS (follower) ^^ NMOS（跟随） |
+| Gate drive at dropout ^^ 压差区栅驱动 | Pull to ground ^^ 拉到地 | Needs above VIN ^^ 需高于 VIN |
+| Size ^^ 面积 | 2–3× larger ^^ 大 2–3 倍 | Small ^^ 小 |
+| Output impedance ^^ 输出阻抗 | High (r_o) ^^ 高 | Low (1/g_m) ^^ 低 |
+| Output pole ^^ 输出极点 | Low, moves with load ^^ 低且随负载变 | High ^^ 高 |
+| Stability ^^ 稳定性 | Harder ^^ 较难 | Easier ^^ 较易 |
+| PSRR | Gate must follow VIN ^^ 栅需跟随 VIN | Good with a clean gate ^^ 栅干净即好 |
+| Transient ^^ 瞬态 | Needs the loop ^^ 靠环路 | Follower helps by itself ^^ 跟随器自带响应 |
+## Other choices || 其他选择 [3]
+- NMOS with a separate bias rail: a second, higher supply powers the gate drive, so VIN can sit millivolts above VOUT || 带独立偏置电源的 NMOS：用另一路更高电压驱动栅极，VIN 可只比 VOUT 高几十毫伏
+- Native or low-V_{th} NMOS to ease headroom || 原生/低阈值 NMOS 缓解余量
+- Bipolar PNP or NPN in older and high-voltage parts || 老工艺与高压器件中的双极管
+rel chargepump driving an NMOS || 驱动 NMOS
+rel dropout sizing for dropout || 按压差定尺寸
+ref slva072 rm2
+=== dropout pass | Dropout voltage and pass-device size | 压差与功率管尺寸
+> In dropout the pass device is just a resistor. Its width sets that resistance. || 进入压差区，功率管就是一个电阻，宽度决定阻值。
+## How it works || 工作原理 [2]
+$ V_{DO} = I_{OUT} · (R_{on} + R_{metal}) , R_{on} ≈ \f{1}{µ_pC_{ox}(W/L)(V_{SG}−|V_{th}|)} || Worst case: minimum VIN, hot, slow corner. || 最坏情况：VIN 最小、高温、慢角。
+@ dropout
+## Sizing steps || 定尺寸步骤 [2]
+1. Take the dropout spec and subtract metal, bond and package drop. || 从压差指标中扣除金属、键合与封装压降。
+2. Compute W/L at the worst corner with the minimum gate drive. || 在最坏角、最小栅驱动下算 W/L。
+3. Use the minimum length that meets voltage rating, leakage and r_o needs. || 在满足耐压、漏电与 r_o 的前提下取最短沟长。
+4. Check saturation current covers the peak load with margin, and SOA at short circuit. || 检查饱和电流覆盖峰值负载，并核对短路时的 SOA。
+5. Compute gate capacitance: it feeds the stability and slew budgets. || 算栅电容，它决定稳定性与压摆预算。
+! Just above dropout the device leaves saturation, loop gain falls and PSRR collapses. Specify PSRR with headroom, for example VOUT + 0.3 V. || 刚高于压差时器件退出饱和，环路增益下降，PSRR 骤降。PSRR 指标要带余量条件，如 VOUT + 0.3 V。
+rel passlayout making that width || 这么宽怎么画
+rel protect short-circuit stress || 短路应力
+ref slva079
+=== passlayout pass | Power transistor layout | 功率管版图
+> Millimetres of gate folded into fingers. Metal resistance can matter as much as silicon. || 毫米级栅宽折成指状，金属电阻和硅本身一样重要。
+@ viz3d powerfet~Multi-finger PMOS with metal straps~带金属条的多指 PMOS
+## Rules || 规则 [2]
+- Share drains between gates to halve junction capacitance || 栅间共享漏区，结电容减半
+- Thick top metal; VIN and VOUT enter from opposite sides to balance current || 用厚顶层金属；VIN 与 VOUT 从两侧引入使电流均匀
+- Fill contacts and vias; check electromigration on every segment || 打满接触孔和通孔，逐段检查电迁移
+- Body ties and double guard rings against latch-up || 体接触与双保护环防闩锁
+- Feed long gates from both ends || 长栅两端馈电
+- Kelvin-sense VOUT at the pad, not inside the array || 在焊盘处开尔文取样 VOUT
+$ R_{metal} often ≈ 30–50 % of R_{on} in large arrays || Extract it; schematic simulation misses it. || 大阵列中金属电阻常占很大比例，必须提取寄生，原理图仿真看不到。
+! Current crowds near the pads, so the hottest, most stressed spot is rarely in the middle. || 电流在焊盘附近拥挤，最热最受力处往往不在中央。
+rel reliab electromigration and SOA || 电迁移与 SOA
+ref rm2
+=== chargepump pass | NMOS LDOs and charge pumps | NMOS LDO 与电荷泵
+> To drive an NMOS gate above the input, make a higher voltage on chip. || 要让 NMOS 栅压高于输入，就在片上造一个更高电压。
+@ pump
+## How it works || 工作原理 [2]
+$ V_{PUMP} ≈ 2V_{IN} − losses , I_{out} ≈ C_{fly} · f · ΔV || Two phases move charge up. || 两个相位把电荷搬高。
+- Ripple couples into the gate: filter it, or use a multiphase pump || 纹波会耦合到栅极：加滤波或多相泵
+- Only the error amplifier's output stage needs the pumped rail || 只需让误放输出级使用泵电压
+- The clock can appear in the output spectrum; keep it above the band of interest || 时钟会出现在输出频谱，应高于关心频段
++ Small pass device, low output impedance, stable with small capacitors || 功率管小、输出阻抗低、小电容即稳定
+~ Extra current, area, noise and start-up sequencing || 额外电流、面积、噪声与上电时序
+rel passtype the trade-off || 取舍
+ref rm2
+=== reverse pass | Body diode and reverse current | 体二极管与反向电流
+> If VOUT stays up while VIN falls, the pass device conducts backwards through its body diode. || VIN 掉了而 VOUT 还在时，功率管会经体二极管反向导通。
+@ sch reverse~Reverse-current blocking~反向电流阻断
+## In plain words || 通俗地说 [2]
+Every MOSFET hides a diode between drain and body. A large output capacitor or a second supply can push current back through it into the input. || 每个 MOS 管的漏与体之间都藏着二极管。大输出电容或另一路电源会经它把电流倒灌回输入。
+## Protection methods || 防护方法 [3]
+- Back-to-back pass devices (doubles resistance) || 背靠背双管（电阻加倍）
+- Body switching: connect the body to whichever of VIN or VOUT is higher || 体极切换：体接 VIN、VOUT 中较高者
+- Comparator that turns the gate off when VOUT > VIN || 比较器在 VOUT > VIN 时关断栅极
+- External Schottky diode from OUT to IN || 在 OUT 与 IN 间外接肖特基二极管
+rel protect2 other protections || 其他保护
+ref slva072
+=== feedback loop | Negative feedback and loop gain | 负反馈与环路增益
+> Compare the output with what you want and correct the difference. Loop gain says how hard you correct. || 把输出与目标比较，再修正差值。环路增益表示修正力度。
+## How it works || 工作原理 [1]
+$ \f{V_{OUT}}{V_{REF}} = \f{A}{1 + Aβ} → \f{1}{β} , T = Aβ || T is the loop gain. Every error and disturbance inside the loop is divided by 1+T. || T 为环路增益。环内的误差和扰动都被除以 1+T。
+| What improves ^^ 改善项 | By ^^ 倍数 |
+| Output resistance ^^ 输出电阻 | ÷ (1+T) |
+| Supply ripple ^^ 电源纹波 | ÷ (1+T) |
+| Device nonlinearity and spread ^^ 器件偏差 | ÷ (1+T) |
+| Reference noise, amplifier offset ^^ 基准噪声、误放失调 | Not improved ^^ 无改善 |
+! T falls with frequency, so all these benefits fade at high frequency. That single fact explains most LDO behaviour. || T 随频率下降，这些好处在高频逐渐消失。理解这一点就理解了 LDO 的大部分行为。
+rel bode when correction arrives too late || 修正来得太晚会怎样
+ref gray razavi
+=== bode loop | Poles, zeros and phase margin | 极点、零点与相位裕度
+> Delay turns negative feedback into positive. Phase margin is how far you are from that. || 延迟会把负反馈变成正反馈。相位裕度表示离这一步还有多远。
+## In plain words || 通俗地说 [1]
+Adjusting a slow shower: turn, wait, too hot, turn back, too cold. React too strongly to delayed information and you oscillate. || 调热水器：拧一下、等一会、太烫、拧回、又太冷。对滞后信息反应过猛就会振荡。
+## Rules of the Bode plot || 波特图规则 [2]
+| Element ^^ 元素 | Gain slope ^^ 增益斜率 | Phase ^^ 相位 |
+| Pole ^^ 极点 | −20 dB/decade ^^ 每十倍频 | → −90° |
+| Left-half-plane zero ^^ 左半平面零点 | +20 dB/decade | → +90° |
+| Right-half-plane zero ^^ 右半平面零点 | +20 dB/decade | → −90° (bad ^^ 有害) |
+$ PM = 180° + ∠T(j2πf_u), where |T(f_u)| = 1 || Aim for 45–70°. Also check gain margin over 10 dB. || 目标 45–70°，增益裕度大于 10 dB。
+@ pmstep
+! A loop with two poles below the unity-gain frequency and no zero is in trouble. Keep only one, or cancel one with a zero. || 单位增益频率以下有两个极点且无零点就危险了：只保留一个，或用零点抵消一个。
+rel ldopoles the LDO's own poles || LDO 自身的极点
+ref gray sansen
+=== ldopoles loop | The poles and zeros of an LDO | LDO 的零极点从哪来
+> Three or four poles, and the biggest one moves a thousandfold as the load changes. That is why LDOs are hard. || 三四个极点，最主要的那个随负载移动上千倍，这就是 LDO 难做的原因。
+@ sch buffer~Where the poles live~极点在哪里
+## The cast || 成员 [2]
+$ p_{out} = \f{1}{2π (r_o ∥ R_L ∥ R_{FB}) C_{OUT}} || r_o ≈ 1/(λI): the pole rises in proportion to load current. || r_o ≈ 1/(λI)：极点频率随负载电流成比例升高。
+$ p_{gate} = \f{1}{2π R_{o} (C_{gs} + (1 + g_{mp} R_{out}) C_{gd})} || Gate capacitance including the Miller effect. || 含密勒效应的栅电容。
+$ z_{ESR} = \f{1}{2π R_{ESR} C_{OUT}} || Comes free with the capacitor's series resistance. || 电容串联电阻自带的零点。
+$ p_{3} ≈ \f{1}{2π R_{ESR} C_{bypass}} || A small ceramic in parallel adds a high pole. || 并联小瓷片电容带来高频极点。
+## Try it || 动手试 [1]
+@ bode
+## Two strategies || 两种策略 [2]
+| Strategy ^^ 策略 | Dominant pole ^^ 主极点 | Needs ^^ 需要 | Hardest corner ^^ 最难工况 |
+| Output-pole dominant ^^ 输出主极点 | At VOUT, big C_{OUT} ^^ 在输出端 | Buffer to push gate pole out ^^ 缓冲器推高栅极点 | Full load ^^ 满载 |
+| Internal-pole dominant ^^ 内部主极点 | At the gate (Miller) ^^ 在栅端 | Keep output pole high ^^ 输出极点要高 | Light load ^^ 轻载 |
+rel outcap the capacitor's part || 电容的角色
+rel miller internal dominant pole || 内部主极点
+ref rm2 slva115
+=== outcap loop | Output capacitor and ESR | 输出电容与 ESR
+> The external capacitor is part of the loop. Its real behaviour, not its label, decides stability. || 外部电容是环路的一部分。决定稳定性的是它的实际行为，而非标称值。
+@ viz3d mlcc~Inside a ceramic capacitor~陶瓷电容内部
+## Real capacitors || 实际电容 [2]
+@ capz
+## The ESR window || ESR 窗口 [2]
+Older LDOs need ESR neither too small (zero too high to help) nor too large (extra gain and a big instant voltage step). Datasheets show this as a “tunnel” chart. Modern LDOs compensate internally to accept ceramics of a few milliohms. || 老式 LDO 要求 ESR 既不能太小（零点太高帮不上忙），也不能太大（增益抬高、瞬间压降大）。规格书用“隧道图”表示。现代 LDO 内部补偿后可用几毫欧的陶瓷电容。
+| Type ^^ 类型 | ESR | Watch for ^^ 注意 |
+| MLCC X5R/X7R | 2–20 mΩ | DC bias can remove half the value ^^ 直流偏压可损失一半容量 |
+| Tantalum / polymer ^^ 钽/聚合物 | 10 mΩ – 1 Ω | ESR varies with temperature ^^ ESR 随温度变 |
+| Aluminium electrolytic ^^ 铝电解 | high ^^ 大 | ESR explodes when cold ^^ 低温 ESR 剧增 |
+! Verify stability with the derated minimum capacitance and the whole ESR range, including board trace resistance. || 用降额后的最小容值和完整 ESR 范围（含走线电阻）验证稳定性。
+rel transient capacitor's role in a load step || 电容在阶跃中的作用
+rel zeros making the zero on chip || 在片上造零点
+ref slva115
+=== miller loop | Miller compensation and the RHP zero | 密勒补偿与右半平面零点
+> A small capacitor across a gain stage looks huge from its input and splits the two poles apart. || 跨接在增益级两端的小电容，从输入看很大，并把两个极点拉开。
+## How it works || 工作原理 [2]
+$ C_{eq} = C_c (1 + A_2) , z_{RHP} = \f{g_{m2}}{2π C_c} || The zero comes from signal sneaking forward through C_c. || 零点来自信号经 C_c 直接前馈。
+@ miller
+## Removing the zero || 消除零点 [3]
+- Series resistor R_z = 1/g_{m2} pushes it to infinity; larger moves it into the left half-plane || 串联 R_z = 1/g_{m2} 推到无穷远；更大则移到左半平面
+- Current buffer (cascode compensation) blocks the forward path and improves PSRR || 电流缓冲（共栅补偿）阻断前馈，PSRR 更好
+- Voltage buffer in the feedback path || 反馈路径加电压缓冲
+! In a PMOS LDO g_{m2} is the pass device's, which changes with load, so a fixed R_z only works at one point. Track it with a triode MOSFET. || PMOS LDO 中 g_{m2} 随负载变化，固定 R_z 只在一点有效；可用线性区 MOS 管跟踪。
+rel zeros tracking zero || 跟踪零点
+rel capless Miller without external capacitor || 无外部电容时的密勒补偿
+ref razavi sansen
+=== zeros loop | Zeros and adaptive compensation | 零点与自适应补偿
+> When a pole cannot be moved, cancel its phase with a zero. || 极点移不走时，用零点抵消它的相移。
+## Ways to make a zero || 造零点的方法 [3]
+| Method ^^ 方法 | Where ^^ 位置 |
+| Capacitor across R_1 (feed-forward C_{FF}) ^^ 上电阻并电容 | z = 1/(2πR_1C_{FF}), pole a factor (1+R_1/R_2) higher ^^ 极点高出该倍数 |
+| R–C at the amplifier output ^^ 误放输出串 RC | z = 1/(2πR_zC_z) |
+| Current-sense “ESR emulation” ^^ 电流检测模拟 ESR | Add a signal proportional to load current ^^ 叠加与负载电流成比例的信号 |
+| Tracking zero ^^ 跟踪零点 | Triode resistor controlled by a copy of the load current ^^ 用负载电流副本控制线性区电阻 |
+@ bode
+Set C_{FF} in the lab above and watch the phase rise around the crossover. || 在上面的实验台里调 C_{FF}，观察穿越频率附近相位抬升。
+! A zero also raises high-frequency gain and noise. Adaptive schemes must be checked while the load is changing, not only at fixed points. || 零点也抬高高频增益与噪声。自适应方案须在负载变化过程中检查，而不只是静态点。
+rel nested more than two stages || 多级放大
+ref rm2
+=== nested loop | Nested and multi-stage compensation | 多级嵌套补偿
+> Three stages give gain at low voltage, and three poles to manage. || 三级在低压下给出高增益，也带来三个要管理的极点。
+## Common schemes || 常见方案 [3]
+| Scheme ^^ 方案 | Idea ^^ 思路 |
+| Nested Miller (NMC) ^^ 嵌套密勒 | Two nested capacitors ^^ 两层电容嵌套 |
+| NMC with nulling resistor ^^ 带调零电阻 | Moves zeros left ^^ 零点左移 |
+| Reversed nested ^^ 反向嵌套 | Inner loop not loading the output ^^ 内环不加载输出 |
+| Damping-factor control ^^ 阻尼因子控制 | Extra stage damps complex poles for large C_L ^^ 阻尼复极点 |
+| Active feedback / Ahuja ^^ 有源反馈 | Current-mode feedback removes the RHP zero ^^ 电流模反馈消零点 |
+! Complex pole pairs can give a fine phase margin yet a gain peak near unity. Look at gain margin and the step response too. || 复数极点对可能相位裕度很好却在单位增益附近出现峰值，要同时看增益裕度和阶跃响应。
+rel miller the two-stage basis || 两级基础
+ref sansen
+=== stbsim loop | Measuring loop gain in simulation | 环路增益仿真方法
+> Break the loop without disturbing the DC point or the loading. || 断开环路，但不能破坏直流工作点和负载效应。
+## Methods || 方法 [2]
+| Method ^^ 方法 | How ^^ 做法 |
+| stb (Tian / Middlebrook) | Insert a 0 V probe in the loop; the simulator does the rest ^^ 在环中插 0 V 探针，仿真器自动计算 |
+| Huge L and C ^^ 大电感大电容 | Break with 1 GH, inject through 1 GF: simple but ignores loading ^^ 简单但忽略加载 |
+| Voltage injection ^^ 电压注入 | Break at a low-to-high impedance point ^^ 在低阻驱高阻处断开 |
+## Good practice || 要点 [2]
+- Break at the pass gate or FB, where all loops pass || 在所有环路都经过处断开（栅或 FB）
+- Sweep load from zero to maximum in many steps, not two || 负载从零到满多点扫描
+- Multiple loops (adaptive bias, FVF) each need a check || 多环结构逐个检查
+- Confirm with transient load steps with fast and slow edges || 用快慢沿阶跃瞬态复核
+! Small-signal margin says nothing about large-signal slewing or clamped nodes. || 小信号裕度说明不了大信号压摆与节点钳位行为。
+rel tb the full testbench set || 完整测试平台
+ref middlebrook rm2

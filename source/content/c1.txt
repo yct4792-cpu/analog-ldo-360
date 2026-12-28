@@ -1,0 +1,291 @@
+=== what start | What is an LDO? | 什么是 LDO
+> A low-dropout regulator turns a noisy, sagging supply into a quiet, steady one, using a transistor as an automatic valve. || 低压差线性稳压器（LDO）用一个晶体管当自动阀门，把有噪声、会跌落的电源变成安静稳定的电源。
+@ viz3d flow_ldo~Build an LDO block by block~一块一块搭出 LDO
+## In plain words || 通俗地说 [1]
+Imagine holding water pressure at your tap constant while the mains pressure jumps around. You watch the gauge and turn the valve. An LDO does exactly that, millions of times a second. || 想象在总水管压力忽高忽低时，保持水龙头压力恒定：你盯着压力表调阀门。LDO 做的就是这件事，每秒几百万次。
+@ tank
+## Structure || 结构 [1]
+Four essential pieces: a reference, an error amplifier, a pass transistor and a resistor divider. An output capacitor usually completes it. || 四个基本部分：基准、误差放大器、功率管、电阻分压器，通常再加一个输出电容。
+@ sch ldo~The basic PMOS LDO~基本 PMOS LDO
+$ V_{OUT} = V_{REF} · (1 + \f{R_1}{R_2}) || The loop forces FB = V_{REF}, so the divider ratio sets the output. || 环路迫使 FB = V_{REF}，输出由分压比决定。
+## How it works || 工作原理 [1]
+@ loopfix
+1. VOUT drops because the load draws more. || 负载取电增加，VOUT 下跌。
+2. The divider passes a smaller FB voltage to the error amplifier. || 分压器把更低的 FB 送给误差放大器。
+3. The amplifier pulls the PMOS gate lower, raising its current. || 误差放大器把 PMOS 栅压拉低，电流增大。
+4. VOUT returns to target. || VOUT 回到目标值。
+! “Low dropout” means VIN only needs to be slightly above VOUT, typically tens to a few hundred millivolts. Older regulators such as the 7805 need about 2 V. || “低压差”指 VIN 只需比 VOUT 略高，通常几十到几百毫伏；老式稳压器（如 7805）需要约 2 V。
+## Where you find them || 应用场合 [1]
+| Load ^^ 负载 | What the LDO gives ^^ LDO 提供什么 |
+| PLL, VCO, RF | Very low noise, high PSRR ^^ 极低噪声、高 PSRR |
+| ADC, DAC, sensor front ends ^^ 模数/数模、传感前端 | Clean, accurate rail ^^ 干净准确的电源 |
+| Digital cores, SRAM ^^ 数字核、SRAM | Per-block voltage scaling, fast response ^^ 分区调压、快速响应 |
+| Always-on IoT ^^ 常开物联网 | Microamp or nanoamp quiescent current ^^ 微安/纳安级静态电流 |
+rel whyldo when to choose a switcher instead || 何时改用开关电源
+rel specs the numbers that describe an LDO || 描述 LDO 的各项指标
+ref slva072 rm2
+=== whyldo start | Linear or switching regulator? | 线性还是开关稳压器
+> An LDO burns the voltage difference as heat; a buck converter moves energy in packets. Good systems often use both. || LDO 把压差变成热；降压开关电源则分包搬运能量。好的系统常常两者都用。
+## In plain words || 通俗地说 [1]
+A linear regulator is a brake: simple and quiet, but braking makes heat. A switching regulator is a gearbox: efficient, but it clicks and whines. || 线性稳压器像刹车：简单安静，但刹车会发热；开关稳压器像变速箱：效率高，但有响动。
+$ η = \f{V_{OUT} · I_{O}}{V_{IN} · (I_{O} + I_{Q})} ≈ \f{V_{OUT}}{V_{IN}} || 1.8 V from 3.3 V can never exceed 55 %; 0.9 V from 1.0 V reaches 90 %. || 3.3 V 降到 1.8 V 效率最多 55 %；1.0 V 降到 0.9 V 可达 90 %。
+@ eff
+## Advantages and disadvantages || 优缺点 [1]
++ No switching noise and very high PSRR at low frequency || 无开关噪声，低频 PSRR 很高
++ Small, cheap, no inductor, fast to respond || 小、便宜、无需电感、响应快
++ Fully integrable on chip || 可完全片上集成
+~ Efficiency is limited to about VOUT/VIN || 效率上限约为 VOUT/VIN
+~ Can only step down || 只能降压
+~ Heat limits current when the voltage drop is large || 压差大时发热限制电流
+## The usual power tree || 常见电源树 [2]
+Battery or board rail → buck converter (efficient bulk step-down) → LDO (cleans ripple for sensitive blocks). Choose the buck output just above the LDO's dropout plus margin. || 电池或板级电源 → 降压开关电源（高效大幅降压）→ LDO（为敏感模块滤掉纹波）。让 Buck 输出刚好高于 LDO 压差加余量。
+rel psrr why the LDO can clean the buck's ripple || LDO 为何能滤掉 Buck 纹波
+rel thermal the heat side of efficiency || 效率对应的发热
+ref slva079 slva118
+=== specs start | Reading an LDO spec sheet | 看懂 LDO 规格书
+> Every number on the datasheet answers one question about what the load will feel. || 规格书上的每个数字，都在回答“负载会感受到什么”。
+## The main specs || 主要指标 [1]
+| Spec ^^ 指标 | Meaning ^^ 含义 | Typical range ^^ 常见范围 |
+| Dropout ^^ 压差 | Smallest VIN − VOUT that still regulates ^^ 仍能稳压的最小压差 | 30–500 mV |
+| I_{OUT} max | Largest load ^^ 最大负载 | 1 mA – 10 A |
+| I_{Q} | Current the LDO itself uses ^^ LDO 自身耗电 | 20 nA – 1 mA |
+| Accuracy ^^ 精度 | VOUT error over line, load, temperature ^^ 全范围输出误差 | ±0.5–3 % |
+| Line regulation ^^ 线性调整率 | ΔVOUT per ΔVIN | < 0.1 %/V |
+| Load regulation ^^ 负载调整率 | ΔVOUT per ΔI | < 1 % full range ^^ 全量程 < 1 % |
+| Transient ^^ 瞬态 | Dip and overshoot on a load step ^^ 阶跃时的下冲与过冲 | 10–200 mV |
+| PSRR | Input ripple rejection ^^ 输入纹波抑制 | 20–80 dB |
+| Noise ^^ 噪声 | Random output voltage, 10 Hz–100 kHz ^^ 输出随机噪声 | 1–500 µVrms |
+| C_{OUT} range ^^ 电容范围 | Capacitors it is stable with ^^ 保证稳定的电容 | 0 – 100 µF |
+## Traps when reading || 读数陷阱 [2]
+- A headline PSRR is often at 1 kHz; check the value at your ripple frequency. || 首页 PSRR 常是 1 kHz 处的值，要看你纹波频率处的曲线。
+- Dropout is quoted at a certain load and temperature. || 压差是在特定负载和温度下给出的。
+- Noise numbers depend on output voltage, C_{OUT} and any bypass capacitor. || 噪声数值与输出电压、电容和旁路电容有关。
+- I_{Q} may rise steeply in dropout or with load. || 进入压差区或带载时 I_{Q} 可能大幅上升。
+- “Typical” is not guaranteed; design with min/max. || “典型值”不保证，按最小/最大值设计。
+rel specmethod how to choose these numbers yourself || 如何自己定这些数
+ref slva079
+=== path start | Your path from beginner to expert | 从入门到专家的路线
+> Read in order the first time; later, jump with the tabs and search. The depth menu at the top hides advanced material. || 第一遍按顺序读，之后用标签和搜索跳读。顶部“深度”菜单可隐藏进阶内容。
+## Five stages || 五个阶段 [1]
+1. Understand: what an LDO does and what its specs mean. || 理解：LDO 做什么、指标是什么意思。
+2. Foundations: MOSFET behaviour, small-signal models, noise and mismatch. || 基础：MOS 特性、小信号、噪声与失配。
+3. Building blocks: mirrors, pairs, bandgap, error amplifiers. || 积木：电流镜、差分对、带隙、误差放大器。
+4. Design: pass device, loop stability, PSRR, transient, noise, protection. || 设计：功率管、环路稳定、PSRR、瞬态、噪声、保护。
+5. Expert: capacitor-less, digital and high-PSRR architectures, verification, layout, silicon bring-up. || 专家：无电容、数字、高 PSRR 架构，验证、版图、硅后调试。
+@ map
+! Test yourself at the end with the question chapter. || 学完用末尾的自测问答检验自己。
+rel interview check yourself || 自测
+ref razavi gray allen rm2
+=== specmethod sp | How to decide the specs | 规格指标怎么定
+> Specs come from the load, not from a datasheet. Ask what the load can tolerate, then what the source gives, and the difference is the LDO's job. || 指标来自负载，而不是规格书。先问负载能忍受什么，再问输入源给什么，两者之差就是 LDO 的任务。
+## The eight questions || 八个问题 [1]
+| Question ^^ 问题 | Decides ^^ 决定 |
+| What voltage and tolerance does the load need? ^^ 负载需要多少电压、允许多大误差？ | VOUT, accuracy ^^ 输出与精度 |
+| Average, peak and minimum current? ^^ 平均、峰值、最小电流？ | I_{OUT}, pass size, stability range ^^ 电流、功率管、稳定范围 |
+| How fast and how big are current steps? ^^ 电流跳变多快多大？ | Transient, bandwidth, C_{OUT} ^^ 瞬态、带宽、电容 |
+| How much supply noise hurts the load? ^^ 多少电源噪声会伤到负载？ | Output noise ^^ 输出噪声 |
+| What ripple arrives at the input, at what frequency? ^^ 输入纹波多大、什么频率？ | PSRR |
+| What is the input range? ^^ 输入范围？ | Dropout, device voltage rating ^^ 压差、耐压 |
+| What is the power budget? ^^ 功耗预算？ | I_{Q}, efficiency ^^ 静态电流 |
+| Area, external capacitor, temperature, cost? ^^ 面积、外部电容、温度、成本？ | Architecture ^^ 架构 |
+## Turning needs into numbers || 从需求到数字 [2]
+1. Find the load's sensitivity: how much its key result changes per volt of supply. || 找出负载灵敏度：电源每变化 1 V，关键性能变化多少。
+2. Give the supply only a share of the error budget, usually 10–20 % of the total, or 10 dB below the load's own noise. || 只把误差预算的一小份给电源：通常占总量 10–20 %，或比负载自身噪声低 10 dB。
+3. Divide allowed change by sensitivity: that is the allowed supply error. || 允许变化量 ÷ 灵敏度 = 允许的电源误差。
+4. PSRR = incoming ripple ÷ allowed ripple, in dB, at each ripple frequency. || PSRR = 输入纹波 ÷ 允许纹波（取 dB），逐个纹波频率计算。
+5. Add margin for corners (often 6 dB and 20–30 % on current). || 为工艺角加余量（常取 6 dB，电流加 20–30 %）。
+$ PSRR_{req}(f) = 20·log_{10}\f{v_{ripple,in}(f)}{v_{allowed,out}(f)} + margin || Written per frequency: a single number is not a spec. || 要按频率写成曲线，单一数字不算指标。
+! Do not over-specify. Each extra 6 dB of PSRR or halving of noise costs current or area. || 不要过度指标：PSRR 每多 6 dB、噪声每减半，都要付出电流或面积。
+rel loadspecs typical targets by load type || 各类负载的典型目标
+rel vcospec a fully worked VCO example || VCO 完整算例
+rel psrr what PSRR means || PSRR 的含义
+ref slva079 rm2
+=== loadspecs sp | What different loads ask for | 不同负载要什么
+> A VCO cares about noise, a CPU core about speed, a sensor node about nanoamps. The same LDO cannot be best at all. || VCO 在乎噪声，CPU 核在乎速度，传感节点在乎纳安。没有一个 LDO 样样第一。
+## Priorities by load || 按负载看优先级 [1]
+| Load ^^ 负载 | Top priority ^^ 首要 | Also ^^ 次要 | Can relax ^^ 可放宽 |
+| VCO / LC oscillator ^^ 振荡器 | Noise 10 kHz–10 MHz ^^ 噪声 | PSRR, isolation ^^ PSRR、隔离 | Transient, I_{Q} ^^ 瞬态、静态电流 |
+| Charge pump, reference buffer ^^ 电荷泵、参考缓冲 | Low-frequency noise ^^ 低频噪声 | PSRR at ref frequency ^^ 参考频率处 PSRR | Current ^^ 电流 |
+| Dividers, digital ^^ 分频器、数字 | Fast transient ^^ 快速瞬态 | Area ^^ 面积 | Noise ^^ 噪声 |
+| ADC / DAC reference ^^ 数据转换器基准 | Accuracy, settling ^^ 精度、建立 | Noise in signal band ^^ 带内噪声 | I_{Q} |
+| SerDes, clock path ^^ 高速串口、时钟链 | PSRR 1–100 MHz | Transient ^^ 瞬态 | Accuracy ^^ 精度 |
+| LNA / RF front end ^^ 射频前端 | Noise, PSRR ^^ 噪声、PSRR | Turn-on time ^^ 启动时间 | Transient ^^ 瞬态 |
+| CPU core, SRAM ^^ 处理器核、SRAM | ns transient, high current ^^ 纳秒瞬态、大电流 | Voltage scaling ^^ 调压 | Noise, PSRR ^^ 噪声 |
+| Always-on sensor ^^ 常开传感 | nA I_{Q} ^^ 纳安功耗 | Light-load stability ^^ 轻载稳定 | Speed ^^ 速度 |
+! These are common tendencies, not rules. Your load's sensitivity numbers decide. || 这是常见倾向，不是定律；以你的负载灵敏度数据为准。
+rel pllspec one system with four different LDOs || 一个系统里四种 LDO
+ref rm2
+=== vcospec sp | Worked example: LDO for a VCO | 实例：给 VCO 定 LDO 指标
+> A VCO turns supply noise straight into phase noise. Start from the phase-noise budget and work backwards to nV/√Hz and dB. || VCO 把电源噪声直接变成相位噪声。从相噪预算倒推出 nV/√Hz 和 dB。
+## In plain words || 通俗地说 [1]
+The oscillator's frequency moves a little when its supply moves. That sensitivity is called supply pushing (K_{VDD}, in MHz per volt). Noisy supply means wobbly frequency, which appears as phase noise and spurs. || 电源一动，振荡频率就跟着动一点，这个灵敏度叫电源推频（K_{VDD}，单位 MHz/V）。电源有噪声，频率就抖动，表现为相位噪声和杂散。
+## The example || 题目 [1]
+| Item ^^ 项目 | Value (illustrative) ^^ 数值（示例） |
+| VCO frequency ^^ 频率 | 5 GHz |
+| Supply pushing K_{VDD} ^^ 推频 | 20 MHz/V |
+| VCO phase noise at 1 MHz offset ^^ 1 MHz 频偏相噪 | −120 dBc/Hz |
+| Supply contribution must be ^^ 电源贡献须 | 10 dB lower ^^ 低 10 dB（−130 dBc/Hz） |
+| Buck ripple at LDO input ^^ LDO 输入处 Buck 纹波 | 10 mVpp at 2 MHz |
+| Spur limit ^^ 杂散上限 | −70 dBc |
+| VCO current, voltage ^^ 电流与电压 | 20 mA, 0.9 V from 1.2 V |
+## Step 1: noise || 第一步：噪声 [2]
+$ L(f_m) = 20·log_{10}\f{K_{VDD} · v_n}{√2 · f_m} || v_n is the supply noise density in V/√Hz (FM with small modulation index). || v_n 为电源噪声密度 V/√Hz（小调制指数调频）。
+$ v_{n,max} = \f{√2 · f_m · 10^{L/20}}{K_{VDD}} = \f{√2 · 10^6 · 10^{−130/20}}{2·10^7} ≈ 22 nV/√Hz || At 1 MHz offset. Because oscillator noise falls 20 dB per decade, about the same density applies at 100 kHz. || 1 MHz 频偏处。由于振荡器相噪每十倍频降 20 dB，100 kHz 处要求大致相同。
+## Step 2: ripple and spurs || 第二步：纹波与杂散 [2]
+$ spur = 20·log_{10}\f{K_{VDD} · V_{pk}}{2 · f_{ripple}} || Single-tone ripple of peak V_{pk} gives two sidebands. || 峰值 V_{pk} 的单频纹波产生一对边带。
+$ V_{pk,max} = \f{2 · 2·10^6 · 10^{−70/20}}{2·10^7} ≈ 63 µV ⇒ PSRR ≥ 20·log\f{5 mV}{63 µV} ≈ 38 dB || Input ripple is 5 mV peak. Add 6 dB margin: ask for ≥ 45 dB at 2 MHz. || 输入纹波峰值 5 mV。加 6 dB 余量：要求 2 MHz 处 ≥ 45 dB。
+## Try your own numbers || 换成你的数字 [1]
+@ vcospec
+## The resulting spec || 得到的指标表 [1]
+| Spec ^^ 指标 | Target ^^ 目标 | Why ^^ 依据 |
+| VIN / VOUT | 1.2 V / 0.9 V (dropout ≤ 200 mV) | Buck output minus margin ^^ Buck 输出留余量 |
+| I_{OUT} | 30 mA max | 20 mA + 50 % |
+| Noise density ^^ 噪声密度 | ≤ 20 nV/√Hz, 100 kHz – 10 MHz | Phase-noise budget ^^ 相噪预算 |
+| PSRR | ≥ 45 dB at 2 MHz, ≥ 30 dB to 10 MHz | Spur budget, harmonics ^^ 杂散预算与谐波 |
+| Accuracy ^^ 精度 | ±3 % | Pushing is small, this is for tuning range and reliability ^^ 保证调谐范围与可靠性 |
+| Load transient ^^ 瞬态 | < 30 mV for 5 mA step ^^ 5 mA 阶跃 | Band switching ^^ 频段切换 |
+| Turn-on time ^^ 启动时间 | < 20 µs | PLL lock budget ^^ 锁定时间预算 |
+| I_{Q} | ≤ 1 mA | Low noise costs current; still 3 % of load ^^ 低噪声需电流 |
+! Inside the PLL loop bandwidth the loop partly corrects VCO supply noise; outside it nothing does. So the mask matters most above the loop bandwidth. Flicker noise may let you relax low offsets: see the chart. || PLL 环路带宽以内，环路会部分纠正 VCO 电源噪声；带宽以外无人纠正，所以模板在带宽以上最关键。低频偏处因振荡器闪烁噪声可放宽，见上图。
+## Meeting it || 如何实现 [3]
+- Reference noise: filter it with a large RC (corner below 1 kHz) and a fast-charge switch. || 基准噪声：用大 RC 滤波（转折 < 1 kHz），并加快充开关。
+- Error amplifier: large gm input pair; keep divider gain near 1 (use a high V_{REF} or unity feedback). || 误放：大 gm 输入对；分压增益接近 1（高 V_{REF} 或单位反馈）。
+- PSRR at 2 MHz: needs loop bandwidth above 2 MHz, or an NMOS pass device, or a gate feed-forward path. || 2 MHz 处 PSRR：环路带宽需超过 2 MHz，或用 NMOS 功率管，或加栅极前馈。
+- Measure pushing across the whole tuning range; it varies with varactor setting. || 在整个调谐范围测推频，它随变容管状态变化。
+rel pllspec the rest of the PLL || PLL 其余部分
+rel lownoise low-noise techniques || 低噪声技术
+rel hipsrr high-PSRR techniques || 高 PSRR 技术
+ref slva079 slaa414
+=== pllspec sp | Worked example: LDOs for a whole PLL | 实例：整个 PLL 的 LDO 方案
+> A PLL has four supply personalities. Give them separate regulators so the digital noise never reaches the oscillator. || PLL 内部有四种“电源性格”。分开稳压，让数字噪声到不了振荡器。
+@ sch pll~Which LDO feeds which block~哪个 LDO 给哪个模块供电
+## Why four? || 为什么要四个 [1]
+Dividers and logic pull sharp current spikes. A charge pump and reference buffer need quiet low-frequency supply. The VCO needs the quietest of all. A shared rail passes one block's noise to another. || 分频器和逻辑抽取尖峰电流；电荷泵与参考缓冲要求低频安静；VCO 要求最高。共用电源会把一个模块的噪声传给另一个。
+## The multiplication rule || 倍频放大规则 [2]
+$ L_{out} = L_{ref path} + 20·log_{10}N, N = \f{f_{VCO}}{f_{REF}} || 5 GHz from 100 MHz: N = 50, so in-band noise of the reference path is raised by 34 dB. || 100 MHz 到 5 GHz：N = 50，参考通路的带内噪声抬高 34 dB。
+## Spec table || 指标表 [1]
+| LDO | Load ^^ 负载 | Key spec (illustrative) ^^ 关键指标（示例） | Architecture hint ^^ 架构建议 |
+| 1 | Reference buffer, 3 mA ^^ 参考缓冲 | Low noise 1 kHz–1 MHz; PSRR ≥ 40 dB ^^ 低频低噪 | Small low-noise LDO ^^ 小型低噪 |
+| 2 | PFD + charge pump, 5 mA ^^ 鉴相与电荷泵 | ≤ 30 nV/√Hz in band; settles within one reference period ^^ 带内低噪；一个参考周期内建立 | Moderate bandwidth ^^ 中等带宽 |
+| 3 | Divider + logic, 15 mA with spikes ^^ 分频与逻辑 | < 50 mV droop for ns steps ^^ 纳秒阶跃跌落小 | Cap-less or FVF, on-die decap ^^ 无电容/FVF＋片上去耦 |
+| 4 | VCO, 20 mA | ≤ 20 nV/√Hz, PSRR ≥ 45 dB at 2 MHz | Low-noise, high-PSRR, NR filter ^^ 低噪高抑制 |
+## Turning jitter into noise || 从抖动到噪声 [3]
+$ σ_t = \f{√(2 ∫ L(f) df)}{2π f_0} || Integrate the phase noise over the band your system cares about to get rms jitter. Give the supplies a root-sum-square share of it. || 在系统关心的频段积分相噪得到均方根抖动，电源按均方根分配其中一份。
+$ Δt = K_{delay} · Δv_{DD} || For buffers and dividers: supply sensitivity of delay, often a few tens of ps per volt. 5 mV ripple × 50 ps/V = 0.25 ps. || 缓冲器、分频器的延迟电源灵敏度常为每伏几十 ps：5 mV 纹波 × 50 ps/V = 0.25 ps。
+! Also check turn-on order, and that each regulator stays stable with its real decoupling, including the lightest load when the block is gated off. || 还要检查上电时序，以及每个稳压器在实际去耦下（含模块关断的最轻负载）都稳定。
+rel vcospec the VCO arithmetic || VCO 的计算过程
+rel capless for the digital rail || 数字电源用
+rel verifyspec proving the specs are met || 验证指标达成
+ref rm2
+=== verifyspec sp | From spec to sign-off table | 从指标到签核表
+> A spec is finished only when it says how, where and under what conditions it will be checked. || 指标只有写明怎么测、在哪测、什么条件下测，才算写完。
+## A good spec line || 一条好指标长什么样 [2]
+| Bad ^^ 差 | Good ^^ 好 |
+| “High PSRR” ^^ “PSRR 要高” | ≥ 45 dB at 2 MHz, VIN 1.15–1.26 V, 1–30 mA, −40–125 °C, C_{OUT} 0.7–1.3 µF |
+| “Low noise” ^^ “噪声要低” | ≤ 20 nV/√Hz 100 kHz–10 MHz at 20 mA |
+| “Fast” ^^ “要快” | < 30 mV for 5→10 mA in 1 ns |
+## The corner matrix || 条件矩阵 [2]
+- Process: TT, SS, FF, SF, FS, plus resistor and capacitor corners || 工艺角：TT、SS、FF、SF、FS，加电阻电容角
+- Voltage: VIN min, typ, max || 电压：最小、典型、最大
+- Temperature: −40, 27, 125 °C || 温度
+- Load: zero or minimum, typical, maximum, and every step edge || 负载：最小、典型、最大及各种跳变沿
+- Capacitor: min and max value, ESR range, after DC-bias derating || 电容：最大最小值、ESR 范围、直流偏压降额后
+rel tb how to build the testbenches || 测试平台怎么搭
+ref rm2
+=== mos dev | MOSFET operating regions | MOS 管的工作区
+> The transistor is the only active part you have. Know which region it is in and most analog behaviour follows. || 晶体管是唯一的有源器件。知道它处于哪个区，多数模拟行为就清楚了。
+@ viz3d nmos,pmos~Inside an NMOS and a PMOS~NMOS 与 PMOS 内部
+## In plain words || 通俗地说 [1]
+The gate voltage opens a channel like a tap. Below threshold it is nearly closed; above it, current flows. If the drain voltage is small it behaves like a resistor; if large, like a current source. || 栅压像拧水龙头一样打开沟道。低于阈值几乎关闭；高于阈值有电流。漏压小时像电阻，漏压大时像电流源。
+## The three regions || 三个工作区 [2]
+$ Triode: I_D = µC_{ox}\f{W}{L}[(V_{GS}−V_{th})V_{DS} − \f{V_{DS}^2}{2}] || V_{DS} < V_{ov} = V_{GS} − V_{th}. Used by a pass device in dropout. || V_{DS} < V_{ov}。压差区的功率管就在这里。
+$ Saturation: I_D = \f{1}{2}µC_{ox}\f{W}{L}V_{ov}^2 (1+λV_{DS}) || V_{DS} > V_{ov}. Where amplifier devices live. || V_{DS} > V_{ov}。放大管工作于此。
+$ Subthreshold: I_D ∝ \f{W}{L} e^{(V_{GS}−V_{th})/(n V_T)} || V_T = kT/q ≈ 26 mV at room temperature. The most gm per ampere. || V_T ≈ 26 mV。单位电流跨导最大。
+@ mosiv
+! For a PMOS flip every sign: it turns on when the gate is below the source by more than |V_{th}|. || PMOS 所有符号反过来：栅压比源极低超过 |V_{th}| 时导通。
+rel smallsig linearising around the operating point || 在工作点附近线性化
+rel dropout the pass device in triode || 三极管区的功率管
+ref razavi gray
+=== smallsig dev | Small-signal model: gm, ro and gain | 小信号模型：gm、ro 与增益
+> Zoom in on a tiny wiggle around the bias point and the transistor becomes a current source and two resistors. || 在偏置点附近放大看微小扰动，晶体管就变成一个受控电流源和电阻。
+## How it works || 工作原理 [2]
+$ g_m = \f{∂I_D}{∂V_{GS}} = √(2µC_{ox}\f{W}{L}I_D) = \f{2I_D}{V_{ov}} || Square-law, saturation. || 饱和区平方律。
+$ r_o ≈ \f{1}{λ I_D}, g_{mb} ≈ (0.1…0.3) g_m || Output resistance and body effect. || 输出电阻与体效应。
+$ A_0 = g_m r_o || Intrinsic gain: the most one device can give, roughly 10–100. || 本征增益：单管上限，约 10–100。
+@ gain
+## Parasitic capacitances || 寄生电容 [2]
+C_{gs} ≈ ⅔WLC_{ox} in saturation, C_{gd} is the overlap but gets multiplied by the Miller effect, and junction capacitances load the drain. A pass transistor millimetres wide turns these into tens of picofarads. || 饱和区 C_{gs} ≈ ⅔WLC_{ox}；C_{gd} 是交叠电容，但被密勒效应放大；结电容加载漏端。毫米级宽的功率管使它们达到几十皮法。
+$ f_T = \f{g_m}{2π (C_{gs}+C_{gd})} || The speed limit of the device. || 器件速度上限。
+rel gmid choosing sizes from gm and current || 用 gm 和电流定尺寸
+rel cs the first amplifier || 第一个放大器
+ref razavi
+=== gmid dev | The gm/ID sizing method | gm/ID 设计法
+> Pick how efficiently a transistor turns current into gm, then read the size from simulated curves. It works where the square law fails. || 先选定“每安培电流换多少跨导”，再从仿真曲线读尺寸。平方律失效时它依然有效。
+## In plain words || 通俗地说 [2]
+gm/ID is fuel economy. About 25 V⁻¹ (weak inversion) is very economical but slow and large; about 8 V⁻¹ (strong inversion) is fast and small but thirsty. || gm/ID 就像油耗：约 25 V⁻¹（弱反型）最省但慢且大；约 8 V⁻¹（强反型）快而小但费电。
+@ gmid
+## The recipe || 步骤 [2]
+1. From bandwidth and capacitance find the needed gm. || 由带宽和电容求所需 gm。
+2. Choose gm/ID by the device's job; then I_D = gm / (gm/ID). || 按器件任务选 gm/ID，得 I_D。
+3. Choose L for gain and matching. || 按增益和匹配选 L。
+4. Read current density I_D/W from simulation charts; W follows. || 从仿真图读电流密度 I_D/W，得 W。
+| Role ^^ 角色 | gm/ID (V⁻¹) | Why ^^ 原因 |
+| Input pair ^^ 输入对 | 18–25 | Low offset and noise per current ^^ 低失调低噪声 |
+| Mirrors and current sources ^^ 电流源 | 6–12 | Large V_{ov} hides V_{th} mismatch, less noise current ^^ 减小失配与噪声电流 |
+| Buffer, fast nodes ^^ 缓冲器 | 10–16 | Speed ^^ 速度 |
+! In FinFET nodes widths come in whole fins and gm/ID charts replace hand formulas even more. || FinFET 工艺宽度只能按鳍取整，更要靠 gm/ID 曲线。
+rel noise why noisy current sources want low gm/ID || 为何电流源要低 gm/ID
+ref silveira razavi
+=== shortch dev | Short-channel and second-order effects | 短沟道与二阶效应
+> Modern transistors do not obey the textbook square law. These are the effects that bite LDO designers. || 现代晶体管并不服从教科书平方律。以下效应最常让 LDO 设计者吃亏。
+## The list || 清单 [2]
+| Effect ^^ 效应 | What happens ^^ 现象 | Watch it in ^^ 影响处 |
+| Velocity saturation ^^ 速度饱和 | Current grows nearly linearly with V_{ov} ^^ 电流近似线性增长 | Pass device at minimum L ^^ 最短沟道功率管 |
+| DIBL | V_{th} falls as V_{DS} rises ^^ 漏压升高阈值下降 | r_o, PSRR, leakage ^^ 漏电 |
+| Gate leakage ^^ 栅漏电 | Thin oxide passes current ^^ 薄栅漏电 | Low I_{Q} designs ^^ 低功耗 |
+| Subthreshold leakage ^^ 亚阈漏电 | Off device still conducts, doubling every ~10 °C ^^ 关断仍漏，约每 10 °C 翻倍 | No-load output rises when hot ^^ 高温空载输出抬升 |
+| Body effect ^^ 体效应 | V_{th} rises with source-body voltage ^^ 源体电压使阈值升高 | NMOS pass headroom ^^ NMOS 余量 |
+| LOD / WPE | Stress and well edges shift V_{th} ^^ 应力与阱边缘移动阈值 | Matching ^^ 匹配 |
+! Hot, unloaded PMOS LDOs can drift upward because leakage has nowhere to go. A small bleed current fixes it. || 高温空载时 PMOS LDO 可能因漏电无处可去而输出抬高，加一个小泄放电流即可。
+rel mismatch layout effects on matching || 版图对匹配的影响
+ref razavi sansen
+=== mismatch dev | Mismatch and matching | 失配与匹配
+> Two identical drawings give two slightly different transistors. Area, symmetry and layout decide how different. || 画得一模一样的两个晶体管，实际总有差别。面积、对称和版图决定差多少。
+@ viz3d centroid~Common-centroid pair with dummies~带虚拟器件的共质心对管
+## Pelgrom's law || Pelgrom 定律 [2]
+$ σ(ΔV_{th}) = \f{A_{VT}}{√(W L)} || A_{VT} is a process constant, a few mV·µm. || A_{VT} 是工艺常数，几 mV·µm。
+$ σ(\f{ΔI}{I}) = √[(\f{g_m}{I_D} σ_{Vth})^2 + σ_β^2] || Mirrors want large V_{ov} (low gm/ID); pairs want small. || 电流镜要大 V_{ov}，差分对要小 V_{ov}。
+@ pelgrom
+## Layout rules || 版图规则 [1]
+- Same size, orientation and surroundings || 尺寸、方向、周围环境一致
+- Common centroid or interdigitation to cancel gradients || 共质心或交指抵消梯度
+- Dummy devices at the edges || 边缘加虚拟器件
+- Keep away from power devices and stress || 远离功率管和应力区
+- Symmetric routing, no metal over one side only || 走线对称，金属覆盖一致
+rel offset removing what matching cannot || 用修调和斩波消除残余
+rel layout floorplanning the whole LDO || 整体版图
+ref pelgrom
+=== noise dev | Noise in MOS circuits | MOS 电路中的噪声
+> Noise is the random part no layout can remove. It sets the floor of a low-noise LDO. || 噪声是版图消不掉的随机部分，决定低噪声 LDO 的底限。
+## Two sources || 两类来源 [2]
+$ \overline{v_{n,th}^2} = \f{4kTγ}{g_m} (V²/Hz), γ ≈ \f{2}{3}…1.5 || Thermal noise: flat. More gm, less noise. || 热噪声：平坦。gm 越大越小。
+$ \overline{v_{n,1/f}^2} = \f{K_f}{C_{ox} W L f} || Flicker noise: rises at low frequency. More area, less noise. || 闪烁噪声：低频上升。面积越大越小。
+$ Resistor: \overline{v_n^2} = 4kTR || 1 kΩ gives about 4 nV/√Hz. || 1 kΩ 约 4 nV/√Hz。
+@ mosnoise
+## Adding and integrating || 叠加与积分 [2]
+Uncorrelated noise adds in power: v_{total} = √(v_1^2 + v_2^2). Integrate the density over the band to get µVrms. || 不相关噪声按功率相加。对密度在频带内积分得 µVrms。
+$ \overline{v_{kT/C}^2} = \f{kT}{C} || Total noise of an RC filter depends only on C: 64 µVrms for 1 pF. || RC 滤波总噪声只与 C 有关：1 pF 约 64 µVrms。
+rel ldonoise where noise enters an LDO || 噪声从哪进入 LDO
+ref razavi gray
+=== pvt dev | PVT corners and Monte Carlo | PVT 角与蒙特卡洛
+> Silicon arrives fast or slow, runs hot or cold, on high or low voltage. Design for all of it. || 芯片有快有慢、有冷有热、电压有高有低，要全部覆盖。
+## In plain words || 通俗地说 [1]
+| Variable ^^ 变量 | Effect ^^ 影响 |
+| Process (SS…FF) ^^ 工艺 | V_{th}, mobility, R and C all shift ^^ 阈值、迁移率、阻容偏移 |
+| Voltage ^^ 电压 | Headroom ^^ 余量 |
+| Temperature ^^ 温度 | Mobility falls and V_{th} falls when hot ^^ 高温迁移率与阈值下降 |
+| Local mismatch ^^ 局部失配 | Offset, yield ^^ 失调、良率 |
+! Corners move all devices together; Monte Carlo varies each device. You need both. || 工艺角让所有器件一起偏；蒙特卡洛让每个器件独立偏。两者都要做。
+rel verifyspec the corner matrix || 条件矩阵
+rel trimtest trimming out the spread || 用修调收紧分布
+ref razavi

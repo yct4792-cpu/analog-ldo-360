@@ -1,0 +1,218 @@
+=== cs blk | Single-stage amplifiers | 单级放大器
+> Three ways to connect one transistor: common source, common gate, source follower. Every LDO is built from them. || 一个晶体管的三种接法：共源、共栅、源跟随。所有 LDO 都由它们组成。
+@ sch cs~Common source~共源放大器
+## Common source || 共源 [1]
+$ A_v = −g_m (R_D ∥ r_o) || Voltage gain with inversion. A PMOS pass device is a common-source stage. || 反相电压增益。PMOS 功率管就是一级共源。
+## Source follower || 源极跟随器 [1]
+@ sch sf~Source follower~源极跟随器
+$ A_v ≈ \f{g_m}{g_m + g_{mb} + 1/R} , R_{out} ≈ \f{1}{g_m + g_{mb}} || Gain below 1, low output resistance. Used for NMOS pass devices and gate buffers. || 增益小于 1、输出电阻低。用于 NMOS 功率管和栅缓冲。
+## Common gate || 共栅 [2]
+@ sch cg~Common gate~共栅放大器
+$ R_{in} ≈ \f{1}{g_m}, A_v ≈ +g_m R_D || Non-inverting, low input resistance. || 同相、低输入电阻。
+| Stage ^^ 组态 | Gain ^^ 增益 | R_{in} | R_{out} |
+| Common source ^^ 共源 | High, inverting ^^ 高、反相 | High ^^ 高 | High ^^ 高 |
+| Common gate ^^ 共栅 | High ^^ 高 | Low ^^ 低 | High ^^ 高 |
+| Follower ^^ 跟随 | ≈ 1 | High ^^ 高 | Low ^^ 低 |
+rel passtype pass device as CS or follower || 功率管作共源或跟随器
+rel fvf common gate inside the FVF || FVF 里的共栅级
+ref razavi gray
+=== mirror blk | Current mirrors | 电流镜
+> Make one good current once, then copy it everywhere. || 做好一个电流，到处复制。
+@ sch mirror~Simple current mirror~基本电流镜
+## In plain words || 通俗地说 [1]
+The first transistor is told how much current to carry and settles on a gate voltage. A second transistor given the same gate voltage carries the same current. || 第一个管被灌入一定电流，自己找到对应栅压；第二个管拿到同样的栅压，就流过同样的电流。
+@ mirrorcopy
+## How it works || 工作原理 [2]
+$ \f{I_{OUT}}{I_{REF}} = \f{(W/L)_2}{(W/L)_1} · \f{1+λV_{DS2}}{1+λV_{DS1}} || Use unit devices for the ratio and keep L equal. The last factor is the error from unequal V_{DS}. || 用单位管做比例、L 相同。最后一项是 V_{DS} 不等带来的误差。
+$ R_{out} = r_{o2}, V_{OUT,min} = V_{ov} || Low output resistance, but works down to a small voltage. || 输出电阻低，但可工作到很低电压。
+@ mirrorv
+## Advantages and disadvantages || 优缺点 [1]
++ Tiny, simple, lowest headroom || 小、简单、所需电压最低
++ Ratios set by geometry || 比例由几何决定
+~ Current follows V_{DS} (channel-length modulation) || 电流随 V_{DS} 变化
+~ Poor supply rejection by itself || 电源抑制差
+## In an LDO || 在 LDO 中 [2]
+Mirrors distribute bias currents, form the error amplifier's load, sense the pass current for current limiting, and make adaptive bias that grows with load. || 电流镜分配偏置、作误放负载、为限流检测功率管电流、并产生随负载增大的自适应偏置。
+rel cascode higher output resistance || 提高输出电阻
+rel protect sensing current with a tiny copy || 用微小副本检测电流
+rel mismatch accuracy limits || 精度极限
+ref razavi allen
+=== cascode blk | Cascode and wide-swing mirrors | 共源共栅与宽摆幅电流镜
+> Put a second transistor on top to shield the first from voltage changes. || 在上面叠一个管，替下面那个挡住电压变化。
+@ sch cascode~Cascode mirror~共源共栅电流镜
+## How it works || 工作原理 [2]
+$ R_{out} ≈ g_{m4} r_{o4} r_{o2} || Output resistance rises by about the intrinsic gain. || 输出电阻约提高本征增益倍。
+$ V_{OUT,min} = V_{th} + 2V_{ov} (simple cascode) || Wastes one threshold of headroom. || 浪费一个阈值的余量。
+## Wide-swing (low-voltage) cascode || 宽摆幅（低压）共源共栅 [2]
+@ sch widesw~Wide-swing cascode mirror~宽摆幅共源共栅电流镜
+Bias the cascode gate separately with a device of one quarter the W/L. The output then works down to 2V_{ov}. || 用 1/4 宽长比的管单独偏置共栅管，输出可低至 2V_{ov}。
+$ V_B = V_{th} + 2V_{ov}, V_{OUT,min} = 2V_{ov} || Leave 50–100 mV extra so devices stay saturated over corners. || 再留 50–100 mV，保证各工艺角饱和。
++ Accurate and high output resistance || 准确、输出电阻高
++ Better PSRR of the bias current || 偏置电流 PSRR 更好
+~ Needs more headroom and a bias branch || 需要更多电压余量和偏置支路
+~ Adds a pole at the cascode source node || 在共栅管源端增加极点
+rel folded cascodes inside amplifiers || 放大器里的共源共栅
+ref razavi allen
+=== diffpair blk | The differential pair | 差分对
+> Two matched transistors sharing one current source amplify the difference and ignore what is common. || 两个匹配管共用一个电流源：放大差值，忽略共模。
+@ sch diffpair~Differential pair~差分对
+## In plain words || 通俗地说 [1]
+A see-saw for current. Equal inputs split the current evenly; tip one input and current moves across. || 一个分电流的跷跷板：两端相等就平分，一端抬高，电流就偏过去。
+@ dp
+## Key relations || 关键关系 [2]
+$ G_m = g_{m1} = \f{I_T}{V_{ov}} , |V_{id,max}| = √2 V_{ov} || Small overdrive: more gm, narrower linear range. || 过驱动小：gm 大、线性范围窄。
+$ CMRR ≈ 2 g_{m} r_{o,tail} g_{m} r_{o} || A better tail source rejects supply and common-mode noise better. || 尾电流源越好，抑制越强。
+$ V_{ICM,min} = V_{GS1} + V_{ov,tail} (NMOS input) || Input range decides NMOS or PMOS: a low V_{REF} such as 0.6 V usually needs a PMOS pair. || 输入范围决定用 NMOS 还是 PMOS：0.6 V 的低 V_{REF} 通常需 PMOS 对管。
+rel ota5 add a mirror load || 加电流镜负载
+rel offset its offset is the LDO's offset || 它的失调就是 LDO 的失调
+ref razavi gray
+=== ota5 blk | The five-transistor OTA | 五管 OTA
+> The smallest complete amplifier, and the error amplifier of countless LDOs. || 最小的完整放大器，无数 LDO 的误差放大器。
+@ sch ota5~Five-transistor OTA~五管 OTA
+## How it works || 工作原理 [2]
+$ A_v = g_{m1} (r_{o2} ∥ r_{o4}) , GBW = \f{g_{m1}}{2π C_L} , SR = \f{I_{tail}}{C_L} || Gain typically 30–45 dB. || 增益通常 30–45 dB。
+The load mirror converts two currents into one output and adds a pole–zero pair near g_{m3}/(2πC_{mirror}). || 负载镜把两路电流合成单端输出，并在 g_{m3}/(2πC) 附近带来一对零极点。
++ Simple, low I_{Q}, one high-impedance node, easy to compensate || 简单、低功耗、只有一个高阻节点、易补偿
++ Output can drive near both rails || 输出摆幅大
+~ Gain only moderate, so line and load regulation are limited || 增益一般，调整率受限
+~ Slew limited by the tail current when driving a big gate || 驱动大栅电容时受尾电流限制
+rel eareq what more an LDO may ask || LDO 还可能要求什么
+rel twostage more gain || 更高增益
+ref razavi allen
+=== bias blk | Bias generators and start-up | 偏置与启动电路
+> Every block needs a current that does not depend on VIN, and a way to get going. || 每个模块都需要与 VIN 无关的电流，还要能顺利启动。
+@ sch beta~Self-biased beta multiplier~自偏置 β 倍乘器
+## How it works || 工作原理 [2]
+$ V_{GS1} = V_{GS2} + I·R_S ⇒ I = \f{2}{µ_nC_{ox}(W/L)R_S^2}(1−\f{1}{√K})^2 || Current set by one resistor and a size ratio, nearly independent of supply. || 电流由一个电阻和尺寸比决定，几乎与电源无关。
+$ g_{m1} = \f{2}{R_S}(1−\f{1}{√K}) || “Constant-gm” bias: with K = 4, gm = 1/R_S. || “恒跨导”偏置：K = 4 时 gm = 1/R_S。
+## The start-up problem || 启动问题 [2]
+The loop is also happy with zero current. A start-up circuit notices this, injects a kick, then turns itself off. Simulate with a slow VIN ramp, a fast ramp, and brown-outs, at −40 °C. || 环路在零电流时也“自洽”。启动电路发现后注入一脚，然后自行关断。要用慢/快上电和掉电恢复、在 −40 °C 下仿真。
+! Many silicon failures are start-up failures that a DC operating-point analysis hid. Always run transient ramps. || 很多硅片失效是被直流工作点分析掩盖的启动失败，一定要跑瞬态上电。
+rel bgr the voltage reference that needs it || 需要它的基准
+ref razavi sansen
+=== bgr blk | Bandgap voltage reference | 带隙基准
+> Add a voltage that falls with temperature to one that rises, and get one that barely moves: about 1.2 V. || 一个随温度下降的电压加一个上升的电压，得到几乎不变的约 1.2 V。
+@ sch bgr~Op-amp bandgap reference~运放型带隙基准
+## In plain words || 通俗地说 [1]
+One slope goes down, one goes up; mix in the right proportion and the line is flat. || 一条下坡、一条上坡，配比合适就拉平了。
+@ bgr
+## How it works || 工作原理 [2]
+$ ΔV_{BE} = V_T · ln N || Two transistors at different current densities: PTAT, about +0.086·lnN mV/°C. || 两管电流密度不同：正温度系数。
+$ V_{REF} = V_{BE} + \f{R_1}{R_2} V_T ln N ≈ 1.2 V || V_{BE} falls about 2 mV/°C. The remaining bow is “curvature”. || V_{BE} 约降 2 mV/°C。剩下的弯曲叫“曲率”。
+@ viz3d pnp~The vertical PNP inside CMOS~CMOS 里的纵向 PNP
+## Error sources || 误差来源 [3]
+- Op-amp offset, multiplied by about 10: use large devices, chopping or trimming || 运放失调会被放大约 10 倍：大器件、斩波或修调
+- Resistor ratio and BJT area mismatch || 电阻比与三极管面积失配
+- Package stress shifting V_{BE} || 封装应力改变 V_{BE}
++ Accurate to about ±1–2 % untrimmed, well under 1 % trimmed || 未修调约 ±1–2 %，修调后优于 1 %
+~ Needs about 1.4 V supply in this form || 此结构需约 1.4 V 电源
+~ Noisy unless filtered || 不滤波时噪声较大
+rel subbg below 1 V || 低于 1 V 的方案
+rel lownoise filtering the reference || 基准滤波
+ref brokaw razavi
+=== subbg blk | Low-voltage and low-power references | 低压低功耗基准
+> When VIN is near 1 V, add currents instead of voltages. || 当 VIN 只有 1 V 左右，就改为电流相加。
+@ sch banba~Current-mode sub-1 V reference (Banba type)~电流模亚 1 V 基准（Banba 型）
+## How it works || 工作原理 [3]
+$ V_{REF} = R_3 (\f{V_{BE}}{R_1} + \f{V_T ln N}{R_0}) = \f{R_3}{R_1}(V_{BE} + \f{R_1}{R_0} V_T ln N) || The bracket is a normal bandgap; R_3/R_1 scales it to any value. || 括号内就是普通带隙；R_3/R_1 把它缩放到任意值。
+| Type ^^ 类型 | Supply ^^ 电源 | Current ^^ 电流 | Note ^^ 特点 |
+| Classic bandgap ^^ 经典带隙 | ≥ 1.4 V | µA | Accurate ^^ 准确 |
+| Banba current mode ^^ 电流模 | ~0.9–1 V | µA | Scalable output; mirror matching matters ^^ 输出可调，依赖镜像匹配 |
+| Sampled bandgap ^^ 采样带隙 | 1.2 V | < 1 µA | Duty-cycled, has ripple ^^ 间歇工作、有纹波 |
+| CMOS-only V_{th} reference ^^ 纯 CMOS | 0.5–1 V | nA | Larger spread, trim ^^ 分散大需修调 |
+! Current-mode references also have a zero-current state plus a second wrong state where the BJTs are off; check start-up carefully. || 电流模基准除零电流态外还可能停在三极管未导通的错误态，启动要仔细验证。
+rel lowiq nanoamp LDOs || 纳安级 LDO
+ref banba
+=== divider blk | Feedback divider and passive parts | 反馈分压与无源器件
+> Two resistors set the output voltage. Their value trades current against noise and speed. || 两个电阻决定输出电压，阻值大小在耗电与噪声、速度间取舍。
+@ viz3d passives~MOM capacitor and unit-segment resistor~MOM 电容与分段电阻
+## Trade-offs || 取舍 [2]
+@ divider
+$ FB pole: f = \f{1}{2π (R_1∥R_2) C_{FB}} || Large resistors with the error amplifier's input capacitance can eat phase margin. A capacitor across R_1 adds a helpful zero. || 大电阻与误放输入电容形成极点，吃掉相位裕度；在 R_1 上并电容可引入有益的零点。
+- Build both resistors from identical unit segments with dummies || 两个电阻用相同单位段加虚拟条
+- Use the same type, side by side, away from the pass device || 同类型、并排、远离功率管
+- Trim by shorting segments || 短接电阻段进行修调
+## On-chip capacitors || 片上电容 [2]
+| Type ^^ 类型 | Density ^^ 密度 | Good for ^^ 用途 |
+| MOM | ~1–5 fF/µm² | Compensation; no extra mask ^^ 补偿，无需额外掩模 |
+| MIM | ~2–20 fF/µm² | Accurate, linear ^^ 准确线性 |
+| MOS cap | ~10+ fF/µm² | Decoupling; value depends on bias ^^ 去耦，容值随偏压变 |
+| Deep trench ^^ 深槽 | hundreds ^^ 数百 | Large on-die output capacitance ^^ 片上大输出电容 |
+rel zeros the feed-forward zero || 前馈零点
+rel outcap external capacitors || 片外电容
+ref allen
+=== eareq ea | What the error amplifier must do | 误差放大器要做什么
+> High gain for accuracy, bandwidth for speed, big output current for slew, low noise and offset. All on very little current. || 精度要高增益，速度要带宽，压摆要大电流，还要低噪声低失调，而功耗要很小。
+## The requirements || 要求清单 [1]
+| Need ^^ 需求 | Because ^^ 原因 | Main lever ^^ 手段 |
+| DC gain ^^ 直流增益 | Line/load regulation, low-frequency PSRR ^^ 调整率与低频 PSRR | Cascodes, two stages ^^ 共源共栅、两级 |
+| Bandwidth ^^ 带宽 | Transient, PSRR at ripple frequency ^^ 瞬态、纹波处 PSRR | Input g_m ^^ 输入 g_m |
+| Output swing ^^ 输出摆幅 | Fully turn the pass device on and off ^^ 把功率管开足关断 | Rail-to-rail output stage ^^ 轨到轨输出级 |
+| Slew current ^^ 压摆电流 | Charge the pass gate quickly ^^ 快速充放栅电容 | Class AB, adaptive bias ^^ AB 类、自适应偏置 |
+| Low output resistance ^^ 低输出电阻 | Push the gate pole out ^^ 推高栅极点 | Buffer ^^ 缓冲器 |
+| Low offset and noise ^^ 低失调低噪声 | They appear at VOUT times 1+R_1/R_2 ^^ 放大后出现在输出端 | Large pair, more current ^^ 大对管、多电流 |
+| Correct input range ^^ 输入范围 | Must work at V_{REF} and during start-up ^^ 在 V_{REF} 和启动过程都能工作 | PMOS or NMOS pair ^^ 选管型 |
+! Output swing is often forgotten: if the amplifier cannot reach within a threshold of VIN, the pass device cannot turn off at light load and VOUT floats up. || 常被忽略：若误放输出到不了 VIN 附近一个阈值内，轻载时功率管关不断，VOUT 会飘高。
+rel twostage gain options || 增益方案
+rel buffer driving the gate || 驱动栅极
+ref rm2
+=== twostage ea | Two-stage Miller amplifier | 两级密勒放大器
+> Two gain stages multiply, then one capacitor tames them. || 两级增益相乘，再用一个电容驯服。
+@ sch twostage~Two-stage Miller-compensated amplifier~两级密勒补偿放大器
+## Key relations || 关键关系 [2]
+$ A = g_{m1}(r_{o2}∥r_{o4}) · g_{m6}(r_{o6}∥r_{I2}) || 60–80 dB. || 增益 60–80 dB。
+$ GBW = \f{g_{m1}}{2πC_c} , p_2 ≈ \f{g_{m6}}{2πC_L} , SR = \f{I_T}{C_c} || For about 60° phase margin keep p_2 ≥ 2.2·GBW. || 要约 60° 相位裕度，取 p_2 ≥ 2.2·GBW。
+@ miller
+In a two-stage PMOS LDO the second stage is often the pass device itself, and C_L is the output capacitor. || 两级 PMOS LDO 中第二级常常就是功率管，C_L 就是输出电容。
++ High gain and large swing || 增益高、摆幅大
+~ Needs compensation; poor high-frequency PSRR because C_c couples the supply into the gate || 需补偿；C_c 把电源耦合进栅极，高频 PSRR 差
+rel miller compensation inside the LDO || LDO 里的密勒补偿
+ref razavi sansen
+=== folded ea | Folded cascode and telescopic amplifiers | 折叠与套筒共源共栅
+> One stage with the gain of two, and only one high-impedance node to compensate. || 一级获得两级的增益，只有一个需要补偿的高阻节点。
+@ sch folded~Folded-cascode OTA~折叠共源共栅 OTA
+## How it works || 工作原理 [2]
+$ A = g_{m1} · (g_{m}r_o r_o ∥ g_{m} r_o r_o) , GBW = \f{g_{m1}}{2πC_L} || 60–80 dB in one stage. || 单级 60–80 dB。
+| Topology ^^ 结构 | Current ^^ 电流 | Input range ^^ 输入范围 | Swing ^^ 摆幅 |
+| Telescopic ^^ 套筒 | Lowest ^^ 最省 | Narrow ^^ 窄 | Small ^^ 小 |
+| Folded ^^ 折叠 | About 2× ^^ 约两倍 | Includes a rail ^^ 可含一条电源轨 | Medium ^^ 中 |
+| Current-mirror OTA ^^ 镜像 OTA | Adjustable ^^ 可调 | Wide ^^ 宽 | Large ^^ 大 |
+! Current-mirror OTAs are popular in LDOs: the output stage can run from VIN and swing widely, and mirror ratio boosts slew. || 电流镜型 OTA 在 LDO 中很常用：输出级摆幅大，镜像比还能放大压摆电流。
+rel classab boosting slew || 提升压摆
+ref razavi allen
+=== classab ea | Class-AB and adaptive biasing | AB 类与自适应偏置
+> Spend current only when needed: a quiet amplifier that sprints on demand. || 需要时才花电流：平时省电，关键时刻冲刺。
+## Slew problem || 压摆问题 [2]
+$ t_{slew} = \f{C_{gate} · ΔV_{gate}}{I_{drive}} || 40 pF × 0.5 V ÷ 5 µA = 4 µs: far too slow. || 40 pF × 0.5 V ÷ 5 µA = 4 µs，太慢。
+## Ways out || 解决办法 [2]
+- Class-AB input: current grows with the square of the error || AB 类输入级：电流随误差平方增长
+- Slew-rate enhancer: comparators that switch a big current during large errors || 压摆增强器：误差大时开启大电流
+- Adaptive bias: mirror a fraction of the pass current into the amplifier tail || 自适应偏置：把功率管电流的一小份镜像给误放尾电流
+- Dynamic bias: a capacitor senses the VOUT edge and kicks the tail || 动态偏置：电容感应 VOUT 边沿并注入电流
+$ I_{bias} = I_{0} + \f{I_{LOAD}}{M} || With M = 1000, a 100 mA load adds 100 µA, under 0.1 % efficiency loss, while the bandwidth tracks the output pole. || M = 1000 时 100 mA 负载增加 100 µA，效率损失不到 0.1 %，带宽还随输出极点移动。
+! Adaptive bias is positive feedback in disguise; check stability through the whole load range and during the step itself. || 自适应偏置暗含正反馈，需在全负载范围和瞬态过程中检查稳定性。
+rel lowiq low I_{Q} with speed || 低功耗又要快
+ref rm2 sansen
+=== buffer ea | The gate-driver buffer | 栅极驱动缓冲器
+> A small follower between amplifier and pass gate splits one bad low pole into two high ones. || 在误放与功率管栅极间插一个跟随器，把一个低频坏极点拆成两个高频极点。
+@ sch buffer~LDO with gate buffer~带栅缓冲的 LDO
+## How it works || 工作原理 [2]
+$ Without buffer: p_g = \f{1}{2π R_{o,EA} C_{gate}} || 500 kΩ × 40 pF → 8 kHz, right next to the output pole. || 500 kΩ × 40 pF → 8 kHz，紧挨输出极点。
+$ With buffer: p_A = \f{1}{2π R_{o,EA} C_{in,buf}} , p_B = \f{g_{m,buf}}{2π C_{gate}} || 0.3 pF → 1 MHz; 1 mS → 4 MHz. || 0.3 pF → 1 MHz；1 mS → 4 MHz。
+## Buffer styles || 缓冲器类型 [3]
+- PMOS source follower: simple, loses one V_{SG} of swing || PMOS 跟随器：简单，损失一个 V_{SG} 摆幅
+- Super source follower: local feedback cuts output resistance by g_m r_o || 超级源跟随器：局部反馈使输出电阻再降 g_m r_o 倍
+- Shunt-feedback buffer with load-adaptive current || 并联反馈缓冲器＋随负载调整电流
+! Check that the follower still lets the gate reach ground at full load in dropout and VIN at no load. || 确认缓冲器仍能让栅极在满载压差时接近地、空载时接近 VIN。
+rel ldopoles where these poles sit || 这些极点的位置
+ref alshyoukh
+=== offset ea | Offset, trimming and chopping | 失调、修调与斩波
+> Matching has limits; after that you measure and correct, or swap and average. || 匹配有极限；之后要么测量后修正，要么交换后平均。
+## Options || 手段 [3]
+| Method ^^ 方法 | How ^^ 做法 | Cost ^^ 代价 |
+| Bigger devices ^^ 加大器件 | σ ∝ 1/√(WL) | Area, capacitance ^^ 面积、电容 |
+| Trimming ^^ 修调 | Fuses or OTP adjust the divider or V_{REF} ^^ 熔丝/OTP 调分压或基准 | Test time; drifts with temperature remain ^^ 测试时间，温漂仍在 |
+| Chopping ^^ 斩波 | Swap inputs at high rate; offset and 1/f noise move to the chop frequency ^^ 高频交换输入，把失调与 1/f 噪声搬走 | Output ripple, needs filtering ^^ 纹波需滤除 |
+| Auto-zero ^^ 自动调零 | Sample offset on a capacitor and subtract ^^ 电容采样失调后抵消 | Noise folding, timing ^^ 噪声折叠 |
+rel trimtest trim in production || 量产修调
+ref razavi

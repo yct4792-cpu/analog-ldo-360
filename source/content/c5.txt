@@ -1,0 +1,294 @@
+=== capless adv | Capacitor-less LDOs | 无片外电容 LDO
+> No external capacitor: dozens can live on one chip, but the loop must be much faster on its own. || 不要片外电容：一颗芯片里可放几十个，但环路自身必须快得多。
+@ sch capless~Miller-compensated cap-less LDO~密勒补偿无电容 LDO
+## The challenge || 难点 [2]
+C_{OUT} is now 10 pF to a few nF. The output pole moves high and the dominant pole must be internal. At light load the output pole drops and collides with it. || 输出电容只有 10 pF 到几 nF。输出极点升高，主极点必须放内部；轻载时输出极点下降与之相撞。
+$ ΔV ≈ \f{ΔI · t_{resp}}{C_{OUT}} || 50 mA × 1 ns ÷ 500 pF = 100 mV: response must be around a nanosecond. || 响应须在纳秒级。
+## Techniques || 技术 [3]
+- Minimum load current to bound the light-load pole || 设最小负载电流限制轻载极点
+- Miller compensation plus a fast differentiator path (Milliken et al.) || 密勒补偿＋快速微分通路
+- Flipped voltage follower inner loop || FVF 快速内环
+- Replica-biased NMOS follower and large on-die decap (Hazucha et al.) || 复制偏置 NMOS 跟随器＋大片上去耦
+- Nonlinear push-pull gate drive || 非线性推挽栅驱动
++ No pin, no board part, placed next to the load || 无引脚、无板级元件，紧靠负载
+~ Lower PSRR at high frequency, needs minimum load, area for decap || 高频 PSRR 较低、需最小负载、去耦占面积
+rel fvf the FVF cell || FVF 单元
+rel hybrid many small regulators || 分布式稳压
+ref milliken hazucha
+=== fvf adv | Flipped voltage follower LDO | 翻转电压跟随器 LDO
+> A very short local loop: two transistors react before any amplifier could. || 极短的局部环路：两个管子比任何放大器都反应快。
+@ sch fvf~FVF cell as an LDO~用作 LDO 的 FVF 单元
+## How it works || 工作原理 [3]
+If VOUT drops, M1's source falls, M1 carries less current, the bias source pulls its drain lower, and MP turns on harder: all within two nodes. || VOUT 下跌时 M1 源极下降、电流减小，偏置源把其漏端拉低，功率管开大，全程只经两个节点。
+$ R_{out} ≈ \f{1}{g_{m1} r_{o1} g_{mp}} , V_{OUT} = V_{CTRL} − V_{SG1} || A slower outer amplifier sets V_{CTRL} for accuracy. || 外层慢环设定 V_{CTRL} 保证精度。
++ Very fast, low output impedance, stable with small capacitance || 极快、输出阻抗低、小电容稳定
+~ Low loop gain alone; limited gate swing (fixed with level shifters or “folded” FVF) || 单独增益低；栅摆幅受限（可用电平移位或折叠 FVF）
+~ Dropout and V_{CTRL} depend on V_{th} over corners || 受阈值随工艺角影响
+rel capless where it is used || 应用场景
+ref carvajal
+=== lowiq adv | Ultra-low quiescent current | 超低静态电流设计
+> Living on nanoamps without falling asleep when the load wakes. || 靠纳安过活，又不能在负载醒来时睡过头。
+## Problems at nA || 纳安级的问题 [3]
+- Every node is slow: microamp-level capacitances take microseconds || 各节点都很慢
+- Junction and gate leakage compare with bias currents || 漏电与偏置电流同量级
+- Divider of hundreds of MΩ is noisy, slow and leaky: use a stacked diode-MOS divider || 数百 MΩ 分压器又吵又慢：改用二极管接法 MOS 堆叠分压
+- Reference start-up takes milliseconds || 基准启动要毫秒级
+## Solutions || 对策 [3]
+| Technique ^^ 技术 | Effect ^^ 效果 |
+| Adaptive bias ^^ 自适应偏置 | Speed only under load ^^ 带载才提速 |
+| Dynamic boost on edges ^^ 边沿动态增强 | Fast response, low average ^^ 响应快、平均低 |
+| Duty-cycled reference with sample-and-hold ^^ 间歇基准＋采样保持 | nA reference ^^ 纳安基准 |
+| Separate sleep and active regulators ^^ 休眠与活动双稳压器 | Best of both ^^ 两全 |
+rel classab adaptive biasing || 自适应偏置
+rel subbg nA references || 纳安基准
+ref rm2
+=== hipsrr adv | High-PSRR techniques | 高 PSRR 技术
+> When loop gain runs out, stop the ripple before it enters or cancel it on the way. || 环路增益不够时，就在入口挡住纹波，或在途中抵消它。
+@ sch ff~Gate feed-forward ripple cancellation~栅极前馈纹波抵消
+## The toolbox || 工具箱 [3]
+| Technique ^^ 技术 | Idea ^^ 思路 | Price ^^ 代价 |
+| More loop bandwidth ^^ 加带宽 | T still high at ripple frequency ^^ 纹波处增益仍高 | Current ^^ 电流 |
+| RC filter before the LDO ^^ 前置 RC | Simple attenuation ^^ 直接衰减 | Dropout ^^ 压差 |
+| Cascode pass device ^^ 功率管串共栅 | Extra isolation ^^ 多一层隔离 | Dropout, area ^^ 压差面积 |
+| NMOS with charge-pumped, filtered gate ^^ NMOS＋滤波泵压栅 | Ripple sees only r_o ^^ 只经 r_o | Pump ^^ 电荷泵 |
+| Feed-forward to the gate ^^ 栅极前馈 | Inject ripple copy to cancel ^^ 注入纹波副本抵消 | Tuning, corners ^^ 调校 |
+| Two LDOs in series ^^ 两级 LDO 串联 | dB add ^^ dB 相加 | Headroom ^^ 电压余量 |
+| Ferrite bead on input ^^ 输入磁珠 | Helps above 10 MHz ^^ 高频有效 | Board part ^^ 元件 |
+! Cancellation is only as good as the match between two paths: 10 % mismatch limits the gain to 20 dB of extra rejection. || 抵消效果取决于两条通路匹配：10 % 误差最多额外提升 20 dB。
+rel psrrpath the paths to block || 要挡的通路
+ref gupta elk
+=== lownoise adv | Low-noise LDOs | 低噪声 LDO
+> Down to a few µVrms for RF, clocks and precision converters. || 降到几 µVrms，服务射频、时钟和精密转换器。
+## Architecture || 架构 [3]
+- Unity-gain output stage fed by a filtered current-source reference: noise gain stays 1 at any VOUT || 滤波后的电流源基准＋单位增益输出级：任意 VOUT 噪声增益都为 1
+- Huge NR capacitor with a fast-charge switch so start-up stays short || 大 NR 电容配快充开关
+- Large input pair, chopping for 1/f corner || 大输入对，斩波降 1/f
+$ \overline{v_{NR}^2} = \f{kT}{C_{NR}} || With a corner of 1 Hz the reference effectively disappears above 100 Hz. || 转折 1 Hz 时，100 Hz 以上基准噪声几乎消失。
+! Measure with a quiet source: a lab supply is often noisier than the LDO under test. || 测量需干净电源：实验室电源常比被测 LDO 还吵。
+rel vcospec who needs it || 谁需要
+ref rm2
+=== dldo adv | Digital LDOs | 数字 LDO
+> Replace the analog gate voltage with a row of switches. Works at very low voltage; rejects ripple poorly. || 用一排开关代替模拟栅压。能在很低电压工作，但纹波抑制差。
+@ sch dldo~Shift-register digital LDO~移位寄存器数字 LDO
+@ switches
+## How it works || 工作原理 [3]
+Each clock a comparator says high or low and the controller turns one unit off or on. Loop dynamics are set by the sampling clock. || 每个时钟比较器判断高低，控制器关开一个单元；动态由采样时钟决定。
+@ dldosim
++ Scales with process, works near threshold, easy to synthesise || 随工艺缩小、可近阈值工作、易综合
+~ Limit-cycle ripple, weak PSRR, speed–power trade-off || 极限环纹波、PSRR 弱、速度功耗取舍
+## Improvements || 改进 [3]
+- Coarse/fine arrays and binary weighting || 粗细两级与二进制加权
+- Event-driven (asynchronous) control || 事件驱动（异步）控制
+- Dead zone to remove limit cycles || 死区消除极限环
+- Time-based and analog-assisted loops || 时间域与模拟辅助环
+rel hybrid mixing analog and digital || 模数混合
+ref okuma dsurvey
+=== hybrid adv | Hybrid and distributed on-chip regulation | 混合与分布式片上稳压
+> Large SoCs place many regulators across the die, close to where current is drawn. || 大型 SoC 把许多稳压器分布在芯片各处，靠近取电点。
+@ viz3d chip~Floorplan of an integrated LDO~集成 LDO 的平面布局
+## Hybrids || 混合架构 [3]
+- Analog loop for accuracy and PSRR, digital array for bulk current || 模拟环管精度与 PSRR，数字阵列供大电流
+- Fast nonlinear loop for droop plus slow linear loop for DC || 快速非线性环抑制跌落，慢环管直流
+## Distributed LDOs || 分布式 LDO [3]
+| Issue ^^ 问题 | Approach ^^ 做法 |
+| Offsets make one unit take all the current ^^ 失调使一个单元抢电流 | Shared error signal or gate, controlled load line ^^ 共享误差信号或栅压、可控负载线 |
+| Units fight and oscillate ^^ 单元相互对抗 | One dominant accurate loop, fast local followers ^^ 一个主环＋局部跟随器 |
+| Grid resistance ^^ 电网电阻 | Multiple sense points ^^ 多点取样 |
+rel dldo digital side || 数字部分
+rel special other environments || 其他场景
+ref hbmrev trends
+=== finfet adv | LDOs in FinFET and GAA processes | FinFET 与 GAA 工艺下的 LDO
+> Smaller transistors bring more g_m, lower voltage and new layout rules. || 更小的晶体管带来更大 g_m、更低电压和新版图规则。
+## What changes (general, public knowledge) || 变化（通用公开知识） [3]
+| Change ^^ 变化 | Design response ^^ 设计应对 |
+| Widths in whole fins or sheets ^^ 宽度按鳍/片取整 | Size by unit cells ^^ 以单元拼尺寸 |
+| Limited channel lengths ^^ 沟长选择受限 | Stack devices in series for long L ^^ 串联堆叠得到长沟 |
+| Low supply, ~0.7–0.9 V core ^^ 低电压 | Cascodes harder; folded and multi-stage ^^ 共源共栅变难 |
+| Higher local density, self-heating ^^ 自热 | Electrothermal checks ^^ 电热检查 |
+| Resistive thin wires ^^ 细线电阻大 | Via ladders, many metal layers in parallel ^^ 通孔梯与多层并联 |
+| MIM caps between upper metals, deep-trench options ^^ 高层 MIM、深槽电容 | More on-die C for cap-less designs ^^ 片上电容更大 |
+! Follow your foundry's rules. This chapter states only general public trends, with no company information. || 具体以代工厂规则为准。本章仅为通用公开趋势，不含任何公司信息。
+rel shortch device effects || 器件效应
+ref sansen
+=== special adv | High-voltage, automotive and special LDOs | 高压、车规与特殊 LDO
+> Different worlds change what counts. || 应用环境不同，重点就不同。
+## Variants || 类型 [3]
+| Type ^^ 类型 | Special needs ^^ 特殊要求 |
+| High-voltage (40 V+) ^^ 高压 | DMOS pass device, gate clamps, load dump ^^ DMOS、栅钳位、抛负载 |
+| Automotive ^^ 车规 | AEC-Q100, cold crank, diagnostics ^^ 冷启动、诊断 |
+| DDR termination (source/sink) ^^ 存储终端 | Two pass devices, tracking VREF ^^ 双管、跟踪 |
+| Tracking LDO ^^ 跟踪型 | Output follows another rail ^^ 输出跟随另一电源 |
+| Current-reference LDO ^^ 电流基准型 | VOUT = I_{SET}R_{SET}, parallelable ^^ 可并联 |
+| Radiation tolerant ^^ 抗辐射 | Enclosed layouts, leakage margin ^^ 封闭版图 |
+rel protect2 protection || 保护
+ref rm2
+=== specarch flow | From spec to architecture | 从指标到架构
+> Choose the simplest structure that meets the hardest spec. || 选能满足最难指标的最简单结构。
+## Decision guide || 决策指南 [2]
+| If you need ^^ 若需要 | Lean to ^^ 倾向 |
+| Lowest dropout with one supply ^^ 单电源最低压差 | PMOS pass ^^ PMOS |
+| Small capacitor, fast, spare high rail ^^ 小电容、快、有高压轨 | NMOS pass ^^ NMOS |
+| No external capacitor ^^ 无外部电容 | Cap-less / FVF |
+| Very low VIN near threshold ^^ 近阈值 VIN | Digital or hybrid ^^ 数字/混合 |
+| Few µVrms ^^ 几 µVrms | Filtered reference + unity gain ^^ 滤波基准＋单位增益 |
+| nA standby ^^ 纳安待机 | Adaptive bias, duty-cycled reference ^^ 自适应偏置 |
+## Design order || 设计顺序 [2]
+1. Freeze specs and conditions. || 冻结指标与条件。
+2. Pick pass type and size it for dropout. || 选功率管并按压差定尺寸。
+3. Plan poles: which one is dominant, where the others go. || 规划极点：谁为主，其余放哪。
+4. Design the error amplifier and buffer for gain, bandwidth, slew. || 按增益、带宽、压摆设计误放与缓冲。
+5. Add reference, bias, start-up. || 基准、偏置、启动。
+6. Add protection. || 保护电路。
+7. Verify corners, then lay out and re-verify with parasitics. || 角仿真，版图后带寄生复验。
+rel example the recipe applied || 完整实例
+ref rm2
+=== example flow | Worked design: 1.8 V, 100 mA LDO | 完整实例：1.8 V 100 mA LDO
+> A generic 180 nm-style example, calculated by hand. Numbers are for learning and must be confirmed by simulation. || 通用 180 nm 级示例，手算。数值用于学习，须经仿真确认。
+## Specification || 指标 [1]
+| Item ^^ 项目 | Value ^^ 数值 |
+| VIN | 2.1–3.6 V |
+| VOUT, I_{OUT} | 1.8 V, 0–100 mA |
+| Dropout ^^ 压差 | ≤ 200 mV at 100 mA |
+| I_{Q} | ≤ 50 µA |
+| C_{OUT} | 1 µF ceramic, ESR ~100 mΩ incl. trace ^^ 含走线 |
+| V_{REF} | 0.6 V, so β = 1/3 |
+## Step 1: pass device || 第一步：功率管 [2]
+$ R_{on} ≤ \f{200 mV}{100 mA} − R_{metal}(0.2 Ω) = 1.8 Ω || With µ_pC_{ox} = 80 µA/V², |V_{th}| = 0.6 V, V_{SG} = 2.0 V. || 参数如左。
+$ \f{W}{L} = \f{1}{80µ × 1.4 × 1.8} ≈ 5000 ⇒ W ≈ 1.75 mm at L = 0.35 µm || Gate capacitance then about 5 pF, roughly 9 pF with the Miller effect at full load. || 栅电容约 5 pF，满载含密勒效应约 9 pF。
+## Step 2: poles || 第二步：极点 [2]
+| Load ^^ 负载 | g_{mp} | Output pole ^^ 输出极点 | Loop gain T_0 ^^ 环路增益 | UGF |
+| 100 mA | ≈ 0.28 S | ≈ 10 kHz | ≈ 37 dB | ≈ 0.7 MHz |
+| 10 mA | ≈ 90 mS | ≈ 1 kHz | ≈ 47 dB | ≈ 0.23 MHz |
+The buffer (g_m 200 µS) puts the gate pole near 3.5 MHz and the amplifier node near 1.6 MHz. The ESR zero near 1.6 MHz helps the full-load phase margin. || 缓冲器（g_m 200 µS）使栅极点约 3.5 MHz，误放节点约 1.6 MHz；约 1.6 MHz 的 ESR 零点改善满载相位裕度。
+## Step 3: error amplifier || 第三步：误差放大器 [2]
+$ Tail 10 µA, gm/ID = 20 ⇒ g_{m1} = 100 µS , R_o ≈ 500 kΩ ⇒ A = 50 (34 dB) || PMOS input pair, because V_{REF} is only 0.6 V. || V_{REF} 仅 0.6 V，用 PMOS 输入对。
+$ σ_{VOS} = 1.5 mV ⇒ WL ≈ (5 mV·µm / 1.5 mV)^2 ≈ 11 µm² || At VOUT this is ×3 = 4.5 mV, 0.25 %. || 到输出放大 3 倍为 4.5 mV（0.25 %）。
+## Step 4: current budget || 第四步：电流预算 [2]
+| Block ^^ 模块 | Current ^^ 电流 |
+| Error amplifier ^^ 误放 | 10 µA |
+| Buffer ^^ 缓冲 | 20 µA |
+| Divider (R_1 = 200 kΩ, R_2 = 100 kΩ) ^^ 分压器 | 6 µA |
+| Bandgap + bias ^^ 带隙与偏置 | 12 µA |
+| Total ^^ 合计 | 48 µA ✓ |
+## Step 5: check the step response || 第五步：检查阶跃 [2]
+@ transient
+! Load regulation: the gate must move about 0.65 V from no load to full load, which needs 13 mV at the amplifier input (÷50), or 39 mV at VOUT: about 2 %. Too much if ±1 % total is required. Raise R_o with cascodes and re-check stability. That loop of trade-offs is what design is. || 负载调整：空载到满载栅压需移动约 0.65 V，误放输入端需 13 mV（÷50），折到 VOUT 为 39 mV，约 2 %；若总精度要求 ±1 % 则偏大：用共源共栅提高 R_o 再查稳定性。这种来回权衡就是设计。
+rel tb verify it || 验证
+rel layout then draw it || 然后画版图
+ref rm2 razavi
+=== tb flow | Simulation testbenches | 仿真测试平台
+> One testbench per spec, all driven by the same corner list. || 每个指标一个平台，共用一套条件列表。
+## The set || 清单 [2]
+| Test ^^ 项目 | Analysis ^^ 分析 | Set-up ^^ 设置 |
+| Operating point ^^ 工作点 | DC | All devices saturated as intended? ^^ 各管工作区 |
+| Regulation, dropout ^^ 调整率与压差 | DC sweep ^^ 直流扫描 | Sweep VIN and I_{LOAD} |
+| Loop stability ^^ 稳定性 | stb | Many loads, C and ESR ^^ 多负载多电容 |
+| Load / line transient ^^ 瞬态 | tran | PWL current and VIN, realistic edges ^^ 真实边沿 |
+| PSRR | AC | AC = 1 on VIN, include package L ^^ 含封装电感 |
+| Noise ^^ 噪声 | noise | Integrate 10 Hz–100 kHz and report the biggest contributors ^^ 列出主要贡献者 |
+| Start-up ^^ 启动 | tran | Ramp VIN and EN, several rates ^^ 多种斜率 |
+| Protection ^^ 保护 | tran / DC | Short, over-temperature ^^ 短路过温 |
+| Mismatch ^^ 失配 | Monte Carlo | 500–1000 runs ^^ 次 |
+! Include package and board parasitics: bond-wire inductance changes both transient and PSRR. || 加入封装与板级寄生：键合线电感会改变瞬态和 PSRR。
+rel verifyspec sign-off conditions || 签核条件
+rel stbsim loop method || 环路仿真
+ref rm2
+=== layout flow | Layout of the whole LDO | 整体版图
+> A correct schematic can still fail on metal resistance, heat and coupling. || 原理图正确，也可能败在金属电阻、发热和耦合上。
+@ viz3d chip~Floorplan~布局
+## Floorplan rules || 布局规则 [2]
+- Pass device next to VIN and VOUT pads || 功率管紧邻 VIN/VOUT 焊盘
+- Bandgap and input pair far from the heat, on the same isotherm for matched pairs || 带隙与输入对远离热源，匹配对放同一等温线
+- Separate quiet ground from power ground, join at the pad || 信号地与功率地分开，在焊盘处汇合
+- Kelvin sense lines, shielded || 开尔文取样线并屏蔽
+- Guard rings around noisy and large devices || 噪声大和大尺寸器件加保护环
+- Extract RC and re-run stability, PSRR and dropout || 提取寄生后复跑稳定性、PSRR、压差
+rel passlayout the pass array || 功率阵列
+rel mismatch matching || 匹配
+ref razavi
+=== reliab flow | Reliability: EM, SOA, aging, ESD | 可靠性：电迁移、SOA、老化、ESD
+> The LDO must work on day 3000, not only day 1. || LDO 要在第 3000 天仍正常，而不只是第一天。
+## Mechanisms || 机理 [3]
+$ MTTF = A J^{−n} e^{E_a/kT} || Black's equation for electromigration: current density and temperature both matter. || 电迁移的 Black 方程：电流密度和温度都重要。
+| Mechanism ^^ 机理 | Where in an LDO ^^ 出现处 | Guard ^^ 防护 |
+| Electromigration ^^ 电迁移 | Pass-device metal ^^ 功率管金属 | Width, vias ^^ 加宽与通孔 |
+| SOA / hot carrier ^^ 安全区/热载流子 | Short circuit at high VIN ^^ 高压短路 | Foldback, longer L ^^ 折返、加长沟道 |
+| NBTI / PBTI ^^ 偏压温度不稳定 | Unbalanced input pair, pass gate ^^ 不平衡输入对 | Balanced stress, margins ^^ 均衡应力 |
+| TDDB ^^ 栅氧击穿 | Gates during VIN spikes ^^ VIN 尖峰 | Clamps, rated devices ^^ 钳位 |
+| Latch-up ^^ 闩锁 | Wells near the pass device ^^ 功率管阱 | Guard rings, taps ^^ 保护环 |
+| ESD | All pins ^^ 各引脚 | Pin clamps, check the big FET's own path ^^ 检查大管自身通路 |
+rel protect limits || 限流
+ref rm2
+=== bringup flow | Lab measurement and bring-up | 实测与点亮
+> Most bad-looking results are bad measurements. Set up with care. || 多数难看的结果来自糟糕的测量，要细心搭建。
+## How to measure || 测量方法 [2]
+| Spec ^^ 指标 | Method ^^ 方法 | Trap ^^ 陷阱 |
+| Dropout ^^ 压差 | Lower VIN until VOUT falls 2 % ^^ 降 VIN 至 VOUT 降 2 % | Measure at the pins (Kelvin) ^^ 引脚处开尔文测 |
+| Load transient ^^ 瞬态 | Electronic load or a FET switching a resistor, next to the part ^^ 电子负载或开关管切电阻 | Long probe ground leads ^^ 探头地线过长 |
+| PSRR | Line-injection transformer or summing amplifier + analyser ^^ 注入变压器或求和放大器＋分析仪 | Input capacitor shorts the injection; noise floor ^^ 输入电容短路注入 |
+| Loop gain ^^ 环路增益 | Small resistor in the FB path + network analyser ^^ FB 串小电阻＋网络分析仪 | Only possible with adjustable parts ^^ 需可调版本 |
+| Noise ^^ 噪声 | Low-noise amplifier + spectrum analyser, battery supply ^^ 低噪放大器＋频谱仪、电池供电 | Ground loops ^^ 地环路 |
+## First-silicon order || 首片顺序 [2]
+1. Check shorts and supply current with a current limit. || 限流下查短路和电流。
+2. Check V_{REF} and bias. || 查基准与偏置。
+3. No-load VOUT, then slowly load. || 空载输出，再缓慢加载。
+4. Scope VOUT for oscillation at several loads and temperatures. || 多负载多温度下看是否振荡。
+5. Then the full characterisation. || 然后完整表征。
+rel debug when it misbehaves || 出问题时
+ref slaa414
+=== debug flow | Debug guide | 调试指南
+> Start from the symptom. || 从现象出发。
+## Symptom table || 症状表 [2]
+| Symptom ^^ 现象 | Likely causes ^^ 可能原因 | First check ^^ 先查 |
+| VOUT = VIN | Loop open, FB broken, pass gate stuck low ^^ 环路断开、栅卡在低 | FB voltage ^^ FB 电压 |
+| VOUT = 0 | Not enabled, no reference, current limit, start-up stuck ^^ 未使能、无基准、限流、启动卡死 | V_{REF}, EN |
+| Oscillation ^^ 振荡 | Capacitor or ESR out of range, light load ^^ 电容/ESR 超范围、轻载 | Change C_{OUT}, load ^^ 换电容和负载 |
+| VOUT rises at no load, hot ^^ 高温空载抬升 | Leakage ^^ 漏电 | Bleed current ^^ 加泄放 |
+| Poor load regulation ^^ 负载调整差 | Routing resistance, sense point ^^ 走线与取样点 | Kelvin measure ^^ 开尔文测 |
+| High noise ^^ 噪声大 | Reference unfiltered, instability peaking ^^ 基准未滤、稳定性尖峰 | Spectrum ^^ 频谱 |
+| Low PSRR | Dropout, gate not tracking, layout coupling ^^ 余量不足、栅不跟随、耦合 | Raise VIN ^^ 提高 VIN |
+| Large overshoot after dropout ^^ 退出压差区过冲 | Amplifier saturated at a rail ^^ 误放输出饱和 | Clamp the gate node ^^ 钳位栅节点 |
+rel bringup measurement || 测量
+ref rm2
+=== trimtest flow | Production test and trimming | 量产测试与修调
+> Test fast, trim what matters, guard-band the limits. || 快速测试、修关键项、留测试裕量。
+## In production || 量产 [3]
+- Trim V_{REF} and sometimes its temperature slope with OTP or fuses || 用 OTP 或熔丝修调基准及其温度斜率
+- Test dropout at reduced current using a test mode or R_{on} correlation || 用测试模式或 R_{on} 相关性小电流测压差
+- Guard-band: test limits tighter than datasheet limits by the tester's uncertainty || 测试限比规格限收紧一个测试不确定度
+- PSRR and noise are usually guaranteed by design and characterisation || PSRR 与噪声通常由设计与表征保证
+rel offset trim methods || 修调方法
+ref rm2
+=== formulas ap | Formula sheet | 公式速查
+> The working set on one page. || 常用公式一页看全。
+## Device || 器件 [1]
+$ g_m = \f{2I_D}{V_{ov}} , r_o = \f{1}{λI_D} , σ_{Vth} = \f{A_{VT}}{√(WL)} || Saturation. || 饱和区。
+$ \overline{v_n^2} = \f{4kTγ}{g_m} + \f{K_f}{C_{ox}WLf} || Input-referred MOS noise. || MOS 输入噪声。
+## LDO || LDO [1]
+$ V_{OUT} = V_{REF}(1+\f{R_1}{R_2}) , V_{DO} = I_{OUT}R_{on} , η = \f{V_{OUT}I_O}{V_{IN}(I_O+I_Q)} || DC. || 直流。
+$ p_{out} = \f{1}{2πR_{out}C_O} , p_g = \f{1}{2πR_gC_g} , z_{ESR} = \f{1}{2πR_{ESR}C_O} || Loop. || 环路。
+$ ΔV ≈ \f{ΔI · t_{resp}}{C_O} + ΔI·R_{ESR} , PSRR = 20 log\f{v_{in}}{v_{out}} || Dynamic. || 动态。
+$ P = (V_{IN}−V_{OUT})I_O + V_{IN}I_Q , T_J = T_A + Pθ_{JA} || Thermal. || 热。
+$ v_{n,max} = \f{√2 f_m 10^{L/20}}{K_{VDD}} || VCO supply-noise mask. || VCO 电源噪声模板。
+ref razavi rm2
+=== interview ap | Check yourself | 自测问答
+> Answer aloud before opening the explanation. || 先自己回答，再看解析。
+## Questions || 问题 [1]
+? Why can a PMOS LDO go unstable at one load and not another? || 为什么 PMOS LDO 某个负载稳定、另一个负载却不稳？ | The output pole moves with load current (r_o ∥ R_L), so its distance to the gate pole changes. || 输出极点随负载移动，与栅极点的相对位置改变。
+? What does ESR do? || ESR 起什么作用？ | Adds a left-half-plane zero that restores phase, but adds an instant step in transients. || 提供左半平面零点恢复相位，但瞬态有瞬时台阶。
+? Why does PSRR fall with frequency? || 为什么 PSRR 随频率下降？ | Loop gain falls; above crossover only the capacitor and parasitics act. || 环路增益下降；超过穿越频率后只剩电容与寄生。
+? NMOS or PMOS for lowest dropout with one supply? || 单电源最低压差选哪个？ | PMOS: its gate can be pulled to ground. NMOS would need a charge pump. || PMOS，栅可拉到地；NMOS 需电荷泵。
+? How does I_{Q} affect transient? || I_{Q} 如何影响瞬态？ | Less current means lower g_m and slew, so slower response; adaptive bias recovers it under load. || 电流小则 g_m 与压摆低、响应慢；自适应偏置可在带载时补回。
+? Which noise is not reduced by loop gain? || 哪些噪声环路增益压不掉？ | Reference and error-amplifier input noise: they sit where the signal enters. || 基准与误放输入噪声，它们就在信号入口。
+? A VCO pushes 20 MHz/V. What matters about its LDO? || VCO 推频 20 MHz/V，LDO 最看重什么？ | Noise density and PSRR from the loop bandwidth of the PLL upwards. || PLL 环路带宽以上的噪声密度与 PSRR。
+? Why share drains in the pass array? || 功率阵列为何共享漏区？ | Halves junction capacitance and area. || 结电容与面积减半。
+? What breaks the loop-gain simulation with a huge inductor? || 大电感断环法的问题？ | It changes loading if broken at the wrong node; use stb. || 断点不当会改变加载，应用 stb。
+? Why does VOUT overshoot after leaving dropout? || 退出压差区为何过冲？ | The amplifier was saturated with the gate fully on and takes time to recover. || 误放饱和、栅全开，恢复需要时间。
+rel formulas formula sheet || 公式表
+ref rm2
+=== glossary ap | Glossary | 术语表
+> Tap any underlined term in the book for the same explanation. || 书中带虚线下划线的术语点一下也能看到解释。
+@ glossary
+=== refs ap | References and further reading | 参考资料
+> Public sources only. “Read” means the page was opened while writing; “listed” means it appeared in a search; “classic” means a standard work cited from general knowledge and not re-checked. || 仅公开资料。“已读”指编写时打开过；“检索所见”指在搜索结果中出现；“经典”指凭通识引用的经典著作，未重新核对。
+@ refs

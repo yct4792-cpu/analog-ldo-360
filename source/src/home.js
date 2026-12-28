@@ -1,0 +1,7 @@
+function home(){
+  return{html:`<div class="opener" style="--pc:#1f5fd0"><div class="kicker">${L2('An interactive visual textbook','交互式图解教程')}</div><h1>Analog LDO Design 360</h1><p class="lede">${L2('Low-dropout regulator circuit design from beginner to expert: device basics, current mirrors, error amplifiers, loop stability, PSRR, specs for PLL and VCO loads, and verification.','LDO 电路设计从入门到专家：器件基础、电流镜、误差放大器、环路稳定、PSRR、PLL 与 VCO 指标推导、设计验证。')}</p></div>
+  <div class="chips"><a class="chip" href="#what">▶ ${L2('Start here','从这里开始')}</a><a class="chip" href="#vcospec">${L2('Specs for a VCO','VCO 指标实例')}</a><a class="chip" href="#psrr">${L2('PSRR explained','PSRR 详解')}</a><a class="chip" href="#bode">${L2('Stability','稳定性')}</a></div>
+  <figure class="viz" data-viz="sch" data-arg="ldo~The LDO at a glance~一张图看懂 LDO"></figure>
+  <figure class="viz" data-viz="viz3d" data-arg="flow_ldo~Build an LDO block by block~一块一块搭出 LDO"></figure>
+  <div class="grid">${Object.entries(PARTS).map(([pid,[en,zh,col]])=>{const l=CH.filter(c=>c.part===pid);return`<a class="tile" style="--c:${col}" href="#${l[0].id}"><h3>${L2(en,zh)}</h3><p>${l.map(c=>L2(c.en,c.zh)).join(' · ')}</p></a>`}).join('')}</div>
+  <div class="note">${L2(`${CH.length} chapters · built from public sources as of ${BOOK.date}. Figures are original schematics, not to scale. Example numbers and simulators are simplified learning models, not sign-off data.`,`共 ${CH.length} 章 · 基于公开资料，截至 ${BOOK.date}。插图为原创示意图，非按比例。示例数值与仿真器是简化教学模型，不能用于签核。`)}</div>`}}

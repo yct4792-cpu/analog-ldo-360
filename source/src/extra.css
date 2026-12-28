@@ -1,0 +1,14 @@
+.flowdash{animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-32}}
+.stage.sch{padding:6px 2px}
+details.qa{border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:9px 0;background:var(--card)}
+details.qa summary{cursor:pointer;font-weight:700}
+html[data-lang=both] details.qa .zh{display:block}
+html[data-lang=both] summary .zh{font-weight:600;color:var(--ink2)}
+.plot{min-width:0}
+.stats b{overflow-wrap:anywhere}
+.eq .f{white-space:normal}
+.eq .f .frac{white-space:nowrap}
+.chip{min-height:36px}
+html[data-lang=both] .kicker .zh{margin-left:.6em}
+html[data-lang=both] .stats div .zh{display:block}
